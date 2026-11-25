@@ -5,7 +5,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { Component, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
+import { Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -19,7 +21,10 @@ import {
   ProjectPermissionsService,
   SystemPermission,
 } from 'src/app/generated/caster-api';
-import { SignalRService } from 'src/app/shared/signalr/signalr.service';
+import {
+  HubSubscription,
+  SignalRService,
+} from 'src/app/shared/signalr/signalr.service';
 import { TopbarView } from 'src/app/shared/components/top-bar/topbar.models';
 import { ApiStub } from 'src/app/test-utils/api-stub';
 import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
@@ -67,13 +72,15 @@ class InventoryPanelStub {
  * REAL PermissionService primed with the given system permissions.
  */
 async function renderContainer(system: SystemPermission[] = []) {
+  const revoked = new Subject<HubSubscription[]>();
   const signalR = {
     startConnection: vi.fn(() => Promise.resolve()),
     joinProject: vi.fn(),
     leaveProject: vi.fn(),
+    subscriptionsRevoked$: revoked.asObservable(),
   } satisfies Pick<
     SignalRService,
-    'startConnection' | 'joinProject' | 'leaveProject'
+    'startConnection' | 'joinProject' | 'leaveProject' | 'subscriptionsRevoked$'
   >;
   const projectPermissionsApi = {
     getMyProjectPermissions: vi.fn((_projectId?: string) =>
@@ -126,7 +133,7 @@ async function renderContainer(system: SystemPermission[] = []) {
   });
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, signalR, projectPermissionsApi };
+  return { fixture, signalR, projectPermissionsApi, revoked };
 }
 
 describe('ProjectCollapseContainerComponent', () => {
@@ -165,5 +172,32 @@ describe('ProjectCollapseContainerComponent', () => {
     const panel = fixture.debugElement.query(By.directive(InventoryPanelStub));
     expect(panel).not.toBeNull();
     expect(panel.componentInstance.projectId()).toBe('p1');
+  });
+
+  /**
+   * Verifies: when the API revokes the active project's subscription, the page says so and goes home; a revoked other project changes nothing.
+   * Interacts with: SignalRService.subscriptionsRevoked$ (stub Subject), MatSnackBar.open and Router.navigate (spies).
+   * Data: active project p1 Range; p2 revoked, then p1 revoked.
+   */
+  it('leaves the project when access to it is revoked', async () => {
+    const { fixture, revoked } = await renderContainer();
+    const navigate = vi
+      .spyOn(fixture.debugElement.injector.get(Router), 'navigate')
+      .mockResolvedValue(true);
+    const open = vi.spyOn(
+      fixture.debugElement.injector.get(MatSnackBar),
+      'open',
+    );
+
+    revoked.next([{ kind: 'Project', id: 'p2' }]);
+    expect(navigate).not.toHaveBeenCalled();
+
+    revoked.next([{ kind: 'Project', id: 'p1' }]);
+    expect(open).toHaveBeenCalledWith(
+      'You no longer have access to this project',
+      'Dismiss',
+      expect.anything(),
+    );
+    expect(navigate).toHaveBeenCalledWith(['/']);
   });
 });

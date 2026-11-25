@@ -17,7 +17,10 @@ import {
 } from '@angular/core';
 import { ISubscription } from '@microsoft/signalr';
 import { Run, RunStatus } from 'src/app/generated/caster-api';
-import { SignalRService } from 'src/app/shared/signalr/signalr.service';
+import {
+  OUTPUT_ACCESS_REVOKED,
+  SignalRService,
+} from 'src/app/shared/signalr/signalr.service';
 import { ITerminalOptions, Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { CdkDrag } from '@angular/cdk/drag-drop';
@@ -138,8 +141,21 @@ export class RunComponent implements AfterViewInit, OnChanges, OnDestroy {
             this.planOutput.emit(this.output);
           }
         },
-        error: (err) => {
-          console.log(err);
+        error: (err: unknown) => {
+          // A stream that ends because access was removed is not the whole output.
+          const message =
+            err instanceof Error
+              ? err.message
+              : typeof err === 'string'
+                ? err
+                : '';
+          if (message.includes(OUTPUT_ACCESS_REVOKED)) {
+            this.addOutput(
+              '\r\n\r\nYou no longer have access to this output.\r\n',
+            );
+          } else {
+            console.log(err);
+          }
         },
       });
     } else {

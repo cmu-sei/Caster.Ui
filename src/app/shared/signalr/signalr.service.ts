@@ -4,6 +4,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ComnAuthService, ComnSettingsService } from '@cmusei/crucible-common';
 import * as signalR from '@microsoft/signalr';
+import { Observable, Subject } from 'rxjs';
 import { DesignModuleService } from 'src/app/designs/state/design-modules/design-module.service';
 import { DesignService } from 'src/app/designs/state/design.service';
 import { VariableService } from 'src/app/designs/state/variables/variables.service';
@@ -37,6 +38,29 @@ import { GroupMembershipService } from 'src/app/groups/group-membership.service'
 import { ProjectMembershipService } from 'src/app/project/state/project-membership.service';
 import { EnvironmentSetService } from 'src/app/environment-sets/environment-set.service';
 
+/**
+ * A hub group or output stream the API took away from this connection because
+ * the user's permissions changed. `id` is null for the admin pages' groups.
+ */
+export interface HubSubscription {
+  kind:
+    | 'Project'
+    | 'ProjectAdmin'
+    | 'Group'
+    | 'Workspace'
+    | 'Design'
+    | 'WorkspacesAdmin'
+    | 'VlansAdmin'
+    | 'RolesAdmin'
+    | 'EnvironmentSetsAdmin'
+    | 'PlanOutput'
+    | 'ApplyOutput';
+  id: string | null;
+}
+
+/** The message a revoked output stream ends with, from the API's HubException. */
+export const OUTPUT_ACCESS_REVOKED = 'no longer have access to this output';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -69,6 +93,14 @@ export class SignalRService {
   private joinedRolesAdmin = false;
   private joinedEnvironmentSetsAdmin = false;
   private connectionPromise: Promise<void>;
+  private readonly revoked = new Subject<HubSubscription[]>();
+
+  /**
+   * Subscriptions the API ended because the user lost access, for example on
+   * removal from the project. They are not rejoined on reconnect.
+   */
+  public readonly subscriptionsRevoked$: Observable<HubSubscription[]> =
+    this.revoked.asObservable();
 
   public startConnection(): Promise<void> {
     if (this.connectionPromise) {
@@ -306,6 +338,52 @@ export class SignalRService {
     this.addGroupMembershipHandlers();
     this.addProjectMembershipHandlers();
     this.addEnvironmentSetHandlers();
+    this.addAccessHandlers();
+  }
+
+  private addAccessHandlers() {
+    this.hubConnection.on(
+      'SubscriptionsRevoked',
+      (subscriptions: HubSubscription[]) => {
+        this.forget(subscriptions ?? []);
+        this.revoked.next(subscriptions ?? []);
+      },
+    );
+  }
+
+  /** Stops rejoining what the API took away; rejoining would be refused. */
+  private forget(subscriptions: HubSubscription[]) {
+    for (const { kind, id } of subscriptions) {
+      switch (kind) {
+        case 'Project':
+          if (this.projectId === id) this.projectId = null;
+          break;
+        case 'ProjectAdmin':
+          if (this.projectAdminId === id) this.projectAdminId = null;
+          break;
+        case 'Group':
+          if (this.groupId === id) this.groupId = null;
+          break;
+        case 'Workspace':
+          this.workspaceIds.delete(id);
+          break;
+        case 'Design':
+          this.designIds.delete(id);
+          break;
+        case 'WorkspacesAdmin':
+          this.joinedWorkspacesAdmin = false;
+          break;
+        case 'VlansAdmin':
+          this.joinedVlansAdmin = false;
+          break;
+        case 'RolesAdmin':
+          this.joinedRolesAdmin = false;
+          break;
+        case 'EnvironmentSetsAdmin':
+          this.joinedEnvironmentSetsAdmin = false;
+          break;
+      }
+    }
   }
 
   private addFileHandlers() {

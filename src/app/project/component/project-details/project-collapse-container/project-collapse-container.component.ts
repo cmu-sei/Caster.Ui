@@ -8,6 +8,7 @@ import {
   OnInit,
   inject,
 } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import {
   ComnAuthQuery,
@@ -88,6 +89,7 @@ export class ProjectCollapseContainerComponent
   private signalRService = inject(SignalRService);
   private permissionService = inject(PermissionService);
   private router = inject(Router);
+  private snackBar = inject(MatSnackBar);
 
   public project$: Observable<Project>;
   public project: Project;
@@ -118,6 +120,25 @@ export class ProjectCollapseContainerComponent
 
     this.currentUser$ = this.currentUserQuery.select();
     this.userService.setCurrentUser();
+
+    // The API ends the project's subscription when the user loses access to it.
+    this.signalRService.subscriptionsRevoked$
+      .pipe(
+        filter((revoked) =>
+          revoked.some(
+            (x) => x.kind === 'Project' && x.id === this.project?.id,
+          ),
+        ),
+        takeUntil(this.unsubscribe$),
+      )
+      .subscribe(() => {
+        this.snackBar.open(
+          'You no longer have access to this project',
+          'Dismiss',
+          { duration: 5000, verticalPosition: 'top' },
+        );
+        void this.router.navigate(['/']);
+      });
 
     // Set the page title from configuration file
     this.titleText = this.settingsService.settings.AppTopBarText;

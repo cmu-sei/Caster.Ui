@@ -28,9 +28,22 @@ function streamOf(chunks: string[]): IStreamResult<string> {
   };
 }
 
+/** A hub stream that sends the given chunks, then fails with `error`. */
+function streamFailing(chunks: string[], error: Error): IStreamResult<string> {
+  return {
+    subscribe: (subscriber: IStreamSubscriber<string>) => {
+      chunks.forEach((c) => subscriber.next(c));
+      subscriber.error(error);
+      return { dispose: vi.fn() };
+    },
+  };
+}
+
 async function renderRun(
   run: Run,
-  signalROverrides: Partial<Pick<SignalRService, 'startConnection'>> = {},
+  signalROverrides: Partial<
+    Pick<SignalRService, 'startConnection' | 'streamPlanOutput'>
+  > = {},
 ) {
   mockMatchMedia();
   const signalR = {
@@ -57,7 +70,13 @@ async function renderRun(
     view.fixture.componentInstance.xterm.buffer.active
       .getLine(0)
       ?.translateToString(true);
-  return { ...view, signalR, planOutput, applyOutput, firstLine };
+  const lines = () => {
+    const buffer = view.fixture.componentInstance.xterm.buffer.active;
+    return Array.from({ length: buffer.length }, (_, i) =>
+      buffer.getLine(i)?.translateToString(true),
+    ).filter((x) => x);
+  };
+  return { ...view, signalR, planOutput, applyOutput, firstLine, lines };
 }
 
 describe('RunComponent', () => {
@@ -138,5 +157,33 @@ describe('RunComponent', () => {
     expect(signalR.streamPlanOutput).toHaveBeenCalledWith('pl1');
     expect(planOutput).toHaveBeenCalledWith('Plan: 1 to add');
     expect(firstLine()).toBe('Plan: 1 to add');
+  });
+
+  /**
+   * Verifies: a plan stream the API ends because the reader lost access says so in the terminal, and is not emitted as the whole output.
+   * Interacts with: SignalRService.streamPlanOutput (stub that errors), the planOutput output.
+   * Data: run Planning, plan not loaded; one chunk, then the API's HubException message.
+   */
+  it('says so when the output stream is revoked', async () => {
+    const { planOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Planning, planId: 'pl1', applyId: null },
+      {
+        streamPlanOutput: vi.fn(() =>
+          streamFailing(
+            ['Plan: '],
+            new Error(
+              "An unexpected error occurred invoking 'GetPlanOutput' on the server. HubException: You no longer have access to this output.",
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Plan: ',
+      'You no longer have access to this output.',
+    ]);
+    expect(planOutput).not.toHaveBeenCalled();
   });
 });
