@@ -88,11 +88,31 @@ describe('DesignComponent', () => {
    */
   it('flags the design incomplete while an enabled module holds placeholders', async () => {
     const { fixture } = await renderDesign(true);
-    TestBed.inject(DesignStore).set([{ id: 'd1', name: 'Net', enabled: false }]);
+    TestBed.inject(DesignStore).set([
+      { id: 'd1', name: 'Net', enabled: false },
+    ]);
     TestBed.inject(DesignModuleStore).set([
-      { id: 'm1', designId: 'd1', name: 'dc01', enabled: true, placeholders: ['template_name', 'node_name'] },
-      { id: 'm2', designId: 'd1', name: 'spare', enabled: false, placeholders: ['template_name'] },
-      { id: 'm3', designId: 'd1', name: 'ws01', enabled: true, placeholders: [] },
+      {
+        id: 'm1',
+        designId: 'd1',
+        name: 'dc01',
+        enabled: true,
+        placeholders: ['template_name', 'node_name'],
+      },
+      {
+        id: 'm2',
+        designId: 'd1',
+        name: 'spare',
+        enabled: false,
+        placeholders: ['template_name'],
+      },
+      {
+        id: 'm3',
+        designId: 'd1',
+        name: 'ws01',
+        enabled: true,
+        placeholders: [],
+      },
     ]);
     fixture.detectChanges();
 

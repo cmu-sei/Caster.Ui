@@ -58,7 +58,11 @@ export class DesignComponent implements OnInit, OnDestroy {
     this.design$ = this.designQuery.selectEntity(this.designId());
     this.incomplete$ = this.designModuleQuery
       .getByDesignId(this.designId())
-      .pipe(map((modules) => modules.filter((m) => m.enabled && m.placeholders?.length)));
+      .pipe(
+        map((modules) =>
+          modules.filter((m) => m.enabled && m.placeholders?.length),
+        ),
+      );
 
     this.signalRService
       .startConnection()

@@ -8,7 +8,10 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
     <h3 class="grounding-title">Infrastructure inventory</h3>
     @if (inv.checked) {
       <p class="grounding-note">
-        Checked against {{ checkedAgainst() }}.@if (stale()) { Some of it is from an earlier read and may be out of date.}
+        Checked against {{ checkedAgainst() }}.
+        @if (stale()) {
+          Some of it is from an earlier read and may be out of date.
+        }
       </p>
       @if (inv.reason) {
         <p class="grounding-note">{{ inv.reason }}</p>
@@ -28,12 +31,17 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
           @for (ref of unknown(); track $index) {
             <li>
               <mat-icon class="mdi-18px" fontIcon="mdi-help-circle-outline" />
-              <span>{{ kind(ref.kind) }} <strong>{{ ref.name }}</strong> is not in the inventory ({{ ref.where }})</span>
+              <span
+                >{{ kind(ref.kind) }} <strong>{{ ref.name }}</strong> is not in
+                the inventory ({{ ref.where }})</span
+              >
             </li>
           }
         </ul>
       } @else if (!found().length) {
-        <p class="grounding-note">The draft names no template, network or datastore of its own.</p>
+        <p class="grounding-note">
+          The draft names no template, network or datastore of its own.
+        </p>
       }
     } @else {
       <p class="grounding-note unchecked">{{ inv.reason }}</p>
@@ -98,7 +106,10 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
                   <span class="tag">Key terrain</span>
                 }
               </td>
-              <td>{{ machineRole(machine.role) }}{{ machine.team ? ' (' + machine.team + ')' : '' }}</td>
+              <td>
+                {{ machineRole(machine.role)
+                }}{{ machine.team ? ' (' + machine.team + ')' : '' }}
+              </td>
               <td>{{ interfaces(machine) }}</td>
               <td>{{ machine.template }}</td>
               <td>{{ size(machine) }}</td>
@@ -112,7 +123,13 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
       <ol class="attack-path">
         @for (step of plan.attackPath; track $index) {
           <li>
-            {{ step.from }} to {{ step.to }}@if (step.technique) { ({{ step.technique }})}@if (step.description) {: {{ step.description }}}
+            {{ step.from }} to {{ step.to }}
+            @if (step.technique) {
+              ({{ step.technique }})
+            }
+            @if (step.description) {
+              : {{ step.description }}
+            }
           </li>
         }
       </ol>

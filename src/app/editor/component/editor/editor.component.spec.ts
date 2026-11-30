@@ -470,18 +470,34 @@ describe('EditorComponent', () => {
       { directoryId: 'dir-1', content: 'old', editorContent: 'old' },
       {},
       {},
-      [{ id: 'f1', name: 'main.tf', directoryId: 'dir-1', content: 'module "kali" {}', editorContent: 'module "kali" {}' }],
+      [
+        {
+          id: 'f1',
+          name: 'main.tf',
+          directoryId: 'dir-1',
+          content: 'module "kali" {}',
+          editorContent: 'module "kali" {}',
+        },
+      ],
     );
 
-    await user.click(screen.getByRole('button', { name: 'Edit this file with AI' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Edit this file with AI' }),
+    );
 
     const [component, config] = openDialog.mock.calls[0] as unknown as [
       unknown,
       { data: AiTerraformDraftDialogData },
     ];
     expect(component).toBe(AiTerraformDraftDialogComponent);
-    expect(config.data).toMatchObject({ directoryId: 'dir-1', fileId: 'f1', fileName: 'main.tf' });
-    expect(TestBed.inject(FileQuery).getEntity('f1').content).toBe('module "kali" {}');
+    expect(config.data).toMatchObject({
+      directoryId: 'dir-1',
+      fileId: 'f1',
+      fileName: 'main.tf',
+    });
+    expect(TestBed.inject(FileQuery).getEntity('f1').content).toBe(
+      'module "kali" {}',
+    );
   });
 
   /**
@@ -492,7 +508,9 @@ describe('EditorComponent', () => {
   it('disables Edit with AI while the file has unsaved edits', async () => {
     await renderEditor({ canEdit: true });
 
-    expect(screen.getByRole('button', { name: 'Edit this file with AI' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Edit this file with AI' }),
+    ).toBeDisabled();
   });
 
   /**
@@ -501,9 +519,14 @@ describe('EditorComponent', () => {
    * Data: main.tf in workspace ws-1; canEdit true.
    */
   it('offers no Edit with AI for a workspace file', async () => {
-    await renderEditor({ canEdit: true }, { workspaceId: 'ws-1', content: 'old', editorContent: 'old' });
+    await renderEditor(
+      { canEdit: true },
+      { workspaceId: 'ws-1', content: 'old', editorContent: 'old' },
+    );
 
-    expect(screen.queryByRole('button', { name: 'Edit this file with AI' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit this file with AI' }),
+    ).not.toBeInTheDocument();
   });
 
   /**
@@ -512,8 +535,13 @@ describe('EditorComponent', () => {
    * Data: a saved directory file; canEdit false.
    */
   it('offers no Edit with AI without canEdit', async () => {
-    await renderEditor({ canEdit: false }, { content: 'old', editorContent: 'old' });
+    await renderEditor(
+      { canEdit: false },
+      { content: 'old', editorContent: 'old' },
+    );
 
-    expect(screen.queryByRole('button', { name: 'Edit this file with AI' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit this file with AI' }),
+    ).not.toBeInTheDocument();
   });
 });

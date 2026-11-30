@@ -152,7 +152,9 @@ describe('DesignModuleComponent', () => {
       ...designModule,
       placeholders: ['template_name', 'node_name'],
     });
-    expect(screen.getByText('Placeholders: template_name, node_name')).toBeVisible();
+    expect(
+      screen.getByText('Placeholders: template_name, node_name'),
+    ).toBeVisible();
   });
 
   it('shows no placeholders for a complete module', async () => {

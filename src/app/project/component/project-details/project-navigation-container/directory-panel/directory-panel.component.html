@@ -145,7 +145,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                         tabindex="0"
                         (click)="draftTerraformWithAi(parentDirectory)"
                         (keydown.enter)="draftTerraformWithAi(parentDirectory)"
-                        (keydown.space)="draftTerraformWithAi(parentDirectory); $event.preventDefault()"
+                        (keydown.space)="
+                          draftTerraformWithAi(parentDirectory);
+                          $event.preventDefault()
+                        "
                         matTooltip="Draft Terraform for {{
                           parentDirectory.name
                         }} from a description"
@@ -161,7 +164,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                         tabindex="0"
                         (click)="draftTerraformWithAi(parentDirectory)"
                         (keydown.enter)="draftTerraformWithAi(parentDirectory)"
-                        (keydown.space)="draftTerraformWithAi(parentDirectory); $event.preventDefault()"
+                        (keydown.space)="
+                          draftTerraformWithAi(parentDirectory);
+                          $event.preventDefault()
+                        "
                       >
                         Draft Terraform with AI
                       </a>
@@ -452,7 +458,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                         tabindex="0"
                         (click)="draftDesignWithAi(parentDirectory)"
                         (keydown.enter)="draftDesignWithAi(parentDirectory)"
-                        (keydown.space)="draftDesignWithAi(parentDirectory); $event.preventDefault()"
+                        (keydown.space)="
+                          draftDesignWithAi(parentDirectory);
+                          $event.preventDefault()
+                        "
                         matTooltip="Draft a Design for {{
                           parentDirectory.name
                         }} from a description, using Caster's modules"
@@ -468,7 +477,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                         tabindex="0"
                         (click)="draftDesignWithAi(parentDirectory)"
                         (keydown.enter)="draftDesignWithAi(parentDirectory)"
-                        (keydown.space)="draftDesignWithAi(parentDirectory); $event.preventDefault()"
+                        (keydown.space)="
+                          draftDesignWithAi(parentDirectory);
+                          $event.preventDefault()
+                        "
                       >
                         Draft Design with AI
                       </a>

@@ -545,17 +545,20 @@ export class DirectoryPanelComponent implements OnInit, OnDestroy {
   // the saved files go into the store with their content, so an open tab shows them at once
   draftTerraformWithAi(dir: Directory) {
     this.dialog
-      .open<AiTerraformDraftDialogComponent, AiTerraformDraftDialogData, ModelFile[]>(
+      .open<
         AiTerraformDraftDialogComponent,
-        {
-          data: { directoryId: dir.id, directoryName: dir.name },
-          width: '1000px',
-          maxWidth: '95vw',
-          maxHeight: '90vh',
-        }
-      )
+        AiTerraformDraftDialogData,
+        ModelFile[]
+      >(AiTerraformDraftDialogComponent, {
+        data: { directoryId: dir.id, directoryName: dir.name },
+        width: '1000px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+      })
       .afterClosed()
-      .subscribe((files) => files?.forEach((file) => this.fileService.fileUpdated(file)));
+      .subscribe((files) =>
+        files?.forEach((file) => this.fileService.fileUpdated(file)),
+      );
   }
 
   draftDesignWithAi(dir: Directory) {
@@ -567,7 +570,7 @@ export class DirectoryPanelComponent implements OnInit, OnDestroy {
           width: '800px',
           maxWidth: '95vw',
           maxHeight: '90vh',
-        }
+        },
       )
       .afterClosed()
       .subscribe((design) => {

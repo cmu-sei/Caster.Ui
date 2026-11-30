@@ -3,7 +3,12 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
  Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 */
 
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import {
   MatExpansionPanel,
   MatExpansionPanelHeader,
@@ -71,10 +76,17 @@ export function readAt(value: string | null | undefined): string {
   templateUrl: './ai-draft-grounding.component.html',
   styleUrls: ['./ai-draft-grounding.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatIcon],
+  imports: [
+    MatExpansionPanel,
+    MatExpansionPanelHeader,
+    MatExpansionPanelTitle,
+    MatIcon,
+  ],
 })
 export class AiDraftGroundingComponent {
-  readonly inventory = input<AiInventoryGrounding | null | undefined>(undefined);
+  readonly inventory = input<AiInventoryGrounding | null | undefined>(
+    undefined,
+  );
   readonly topology = input<AiTopologyPlan | null | undefined>(undefined);
 
   /** e.g. 'the Proxmox inventory "default", read Oct 29, 2:05 PM EDT' */
@@ -84,10 +96,12 @@ export class AiDraftGroundingComponent {
         const read = readAt(c.lastUpdated);
         return `the ${c.hypervisor} inventory "${c.name}"${read ? `, read ${read}` : ''}`;
       })
-      .join(' and ')
+      .join(' and '),
   );
 
-  readonly stale = computed(() => (this.inventory()?.connections ?? []).some((c) => c.stale));
+  readonly stale = computed(() =>
+    (this.inventory()?.connections ?? []).some((c) => c.stale),
+  );
 
   readonly found = computed(() => this.groupByKind(this.inventory()?.found));
   readonly unknown = computed(() => this.inventory()?.unknown ?? []);
@@ -102,8 +116,12 @@ export class AiDraftGroundingComponent {
   readonly totals = computed(() => {
     const t = this.topology()?.totals;
     if (!t?.machines) return '';
-    const sized = t.sized === t.machines ? '' : ` (${t.sized} of ${t.machines} sized)`;
-    const free = t.datastoreFreeGiB != null ? `; ${t.datastoreFreeGiB} GiB free on the datastores` : '';
+    const sized =
+      t.sized === t.machines ? '' : ` (${t.sized} of ${t.machines} sized)`;
+    const free =
+      t.datastoreFreeGiB != null
+        ? `; ${t.datastoreFreeGiB} GiB free on the datastores`
+        : '';
     return `${t.cpu} vCPU, ${this.gib(t.memoryMiB)} GiB memory, ${t.diskGiB} GiB disk${sized}${free}`;
   });
 
@@ -120,7 +138,9 @@ export class AiDraftGroundingComponent {
   }
 
   interfaces(machine: AiTopologyMachine): string {
-    return (machine.interfaces ?? []).map((i) => (i.address ? `${i.segment} ${i.address}` : i.segment)).join(', ');
+    return (machine.interfaces ?? [])
+      .map((i) => (i.address ? `${i.segment} ${i.address}` : i.segment))
+      .join(', ');
   }
 
   size(machine: AiTopologyMachine): string {
@@ -136,12 +156,17 @@ export class AiDraftGroundingComponent {
     return (Math.round(((mib ?? 0) / 1024) * 10) / 10).toString();
   }
 
-  private groupByKind(refs: AiInventoryReference[] | null | undefined): { kind: string; names: string }[] {
+  private groupByKind(
+    refs: AiInventoryReference[] | null | undefined,
+  ): { kind: string; names: string }[] {
     const groups = new Map<string, string[]>();
     for (const ref of refs ?? []) {
       const label = this.kind(ref.kind);
       groups.set(label, [...(groups.get(label) ?? []), ref.name]);
     }
-    return [...groups].map(([kind, names]) => ({ kind, names: names.join(', ') }));
+    return [...groups].map(([kind, names]) => ({
+      kind,
+      names: names.join(', '),
+    }));
   }
 }

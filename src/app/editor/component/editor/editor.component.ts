@@ -531,10 +531,16 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   // the designer reviews the change, and other files it needs, before anything is saved
   editWithAi() {
     this.dialog
-      .open<AiTerraformDraftDialogComponent, AiTerraformDraftDialogData, ModelFile[]>(AiTerraformDraftDialogComponent, {
+      .open<
+        AiTerraformDraftDialogComponent,
+        AiTerraformDraftDialogData,
+        ModelFile[]
+      >(AiTerraformDraftDialogComponent, {
         data: {
           directoryId: this.file.directoryId,
-          directoryName: this.directoryQuery.getEntity(this.file.directoryId)?.name ?? 'this directory',
+          directoryName:
+            this.directoryQuery.getEntity(this.file.directoryId)?.name ??
+            'this directory',
           fileId: this.file.id,
           fileName: this.file.name,
         },
@@ -543,7 +549,9 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
         maxHeight: '90vh',
       })
       .afterClosed()
-      .subscribe((files) => files?.forEach((file) => this.fileService.fileUpdated(file)));
+      .subscribe((files) =>
+        files?.forEach((file) => this.fileService.fileUpdated(file)),
+      );
   }
 
   lockFile() {
