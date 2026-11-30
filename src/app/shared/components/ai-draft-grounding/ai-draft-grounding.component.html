@@ -122,14 +122,9 @@ Copyright 2026 Carnegie Mellon University. All Rights Reserved.
       <h4 class="plan-heading">Attack path</h4>
       <ol class="attack-path">
         @for (step of plan.attackPath; track $index) {
+          <!-- prettier-ignore -->
           <li>
-            {{ step.from }} to {{ step.to }}
-            @if (step.technique) {
-              ({{ step.technique }})
-            }
-            @if (step.description) {
-              : {{ step.description }}
-            }
+            {{ step.from }} to {{ step.to }}@if (step.technique) { ({{ step.technique }})}@if (step.description) {: {{ step.description }}}
           </li>
         }
       </ol>
