@@ -24,7 +24,13 @@ import {
   FileVersionQuery,
   FileVersionService,
 } from 'src/app/fileVersions/state';
-import { FileVersion, ModelFile, Module } from 'src/app/generated/caster-api';
+import {
+  FileVersion,
+  ModelFile,
+  Module,
+  SystemPermission,
+} from 'src/app/generated/caster-api';
+import { PermissionService } from 'src/app/permissions/permission.service';
 import { Breadcrumb } from 'src/app/project/state';
 import { CrucibleDialogService } from '@cmusei/crucible-common';
 import { MatDialog } from '@angular/material/dialog';
@@ -96,6 +102,11 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private fileQuery = inject(FileQuery);
   private fileService = inject(FileService);
   private dialog = inject(MatDialog);
+  private permissionService = inject(PermissionService);
+  /** Editing with AI costs money and sends the file to an outside model, so it is a permission of its own. */
+  readonly canUseAi$ = this.permissionService.hasPermission(
+    SystemPermission.UseAi,
+  );
   private directoryQuery = inject(DirectoryQuery);
   private fileVersionService = inject(FileVersionService);
   private fileVersionQuery = inject(FileVersionQuery);

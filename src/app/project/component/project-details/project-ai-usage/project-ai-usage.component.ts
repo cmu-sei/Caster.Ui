@@ -19,8 +19,14 @@ import {
 } from '@angular/material/expansion';
 import { MatIcon } from '@angular/material/icon';
 import { MatDivider } from '@angular/material/list';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { take } from 'rxjs/operators';
-import { ProjectAiUsage, ProjectsService } from 'src/app/generated/caster-api';
+import { PermissionService } from 'src/app/permissions/permission.service';
+import {
+  ProjectAiUsage,
+  ProjectsService,
+  SystemPermission,
+} from 'src/app/generated/caster-api';
 import { AiUsageRefreshService } from 'src/app/shared/utilities/ai-usage-refresh.service';
 
 /**
@@ -47,6 +53,13 @@ import { AiUsageRefreshService } from 'src/app/shared/utilities/ai-usage-refresh
 export class ProjectAiUsageComponent {
   private projectsService = inject(ProjectsService);
   private refresh = inject(AiUsageRefreshService);
+  private permissionService = inject(PermissionService);
+
+  /** Without ViewAiCosts the API sends no costs, and the panel has no cost column. */
+  readonly canViewAiCosts = toSignal(
+    this.permissionService.hasPermission(SystemPermission.ViewAiCosts),
+    { initialValue: false },
+  );
 
   readonly projectId = input<string>(undefined);
   readonly usage = signal<ProjectAiUsage | undefined>(undefined);

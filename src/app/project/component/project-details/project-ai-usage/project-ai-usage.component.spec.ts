@@ -5,7 +5,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { Observable, of, Subject, throwError } from 'rxjs';
-import { ProjectAiUsage, ProjectsService } from 'src/app/generated/caster-api';
+import {
+  ProjectAiUsage,
+  ProjectsService,
+  SystemPermission,
+} from 'src/app/generated/caster-api';
+import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
 import { ApiStub } from 'src/app/test-utils/api-stub';
 import { renderComponent } from 'src/app/test-utils/render-component';
 import { TestBed } from '@angular/core/testing';
@@ -43,18 +48,44 @@ const USAGE: ProjectAiUsage = {
 async function renderUsage(
   answer: (projectId: string) => Observable<ProjectAiUsage>,
   inputs: { projectId: string | undefined } = { projectId: 'p1' },
+  system: SystemPermission[] = [SystemPermission.ViewAiCosts],
 ) {
   const projectsApi = {
     getProjectAiUsage: vi.fn(answer),
   } satisfies ApiStub<ProjectsService>;
   const rendered = await renderComponent(ProjectAiUsageComponent, {
-    providers: [{ provide: ProjectsService, useValue: projectsApi }],
+    providers: [
+      { provide: ProjectsService, useValue: projectsApi },
+      ...permissionDataProviders({ system }),
+    ],
     inputs,
   });
   return { ...rendered, projectsApi };
 }
 
 describe('ProjectAiUsageComponent', () => {
+  /**
+   * Verifies: without ViewAiCosts the panel lists calls and tokens, and no cost column, total or unpriced note, even when the API sent costs.
+   * Interacts with: ProjectsService.getProjectAiUsage; PermissionService (real) over stubbed system permissions.
+   * Data: the usage with costs and an unpriced model, a user holding UseAi only.
+   */
+  it('shows no costs without ViewAiCosts', async () => {
+    const user = userEvent.setup();
+    await renderUsage(
+      () => of({ ...USAGE, unpriced: ['other-model'] }),
+      { projectId: 'p1' },
+      [SystemPermission.UseAi],
+    );
+    await user.click(screen.getByRole('button', { name: /AI USAGE/ }));
+
+    expect(
+      screen.queryByRole('columnheader', { name: 'Estimated cost' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/at list prices/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no price set/)).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Calls' })).toBeVisible();
+  });
+
   /**
    * Verifies: the project's AI calls show by task in the menu's words, with tokens and each task's cost in dollars, and the total and refusals in a line above.
    * Interacts with: ProjectsService.getProjectAiUsage.

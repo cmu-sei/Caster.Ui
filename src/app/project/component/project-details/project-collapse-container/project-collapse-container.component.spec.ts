@@ -213,7 +213,10 @@ describe('ProjectCollapseContainerComponent', () => {
    */
   it('opens and closes Ask AI for a user who may edit the project', async () => {
     const user = userEvent.setup();
-    const { fixture } = await renderContainer([SystemPermission.EditProjects]);
+    const { fixture } = await renderContainer([
+      SystemPermission.EditProjects,
+      SystemPermission.UseAi,
+    ]);
     const assistant = () =>
       fixture.debugElement.query(By.directive(ProjectAssistantStub));
     expect(assistant()).toBeNull();
@@ -239,7 +242,10 @@ describe('ProjectCollapseContainerComponent', () => {
    * Data: system permission EditProjects.
    */
   it('draws Ask AI as a Material icon button', async () => {
-    await renderContainer([SystemPermission.EditProjects]);
+    await renderContainer([
+      SystemPermission.EditProjects,
+      SystemPermission.UseAi,
+    ]);
 
     expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveClass(
       'mat-mdc-icon-button',
@@ -253,7 +259,10 @@ describe('ProjectCollapseContainerComponent', () => {
    */
   it('keeps the Ask AI sidenav in the page and closes it, so the page takes its width back', async () => {
     const user = userEvent.setup();
-    const { fixture } = await renderContainer([SystemPermission.EditProjects]);
+    const { fixture } = await renderContainer([
+      SystemPermission.EditProjects,
+      SystemPermission.UseAi,
+    ]);
     const sidenav = () =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
         '.assistant-sidenav',
@@ -278,7 +287,10 @@ describe('ProjectCollapseContainerComponent', () => {
    */
   it('resizes the Ask AI panel within limits and remembers the width', async () => {
     localStorage.removeItem('caster.askAiPanelWidth');
-    const { fixture } = await renderContainer([SystemPermission.EditProjects]);
+    const { fixture } = await renderContainer([
+      SystemPermission.EditProjects,
+      SystemPermission.UseAi,
+    ]);
     const container = fixture.componentInstance;
     const max = Math.floor(window.innerWidth * 0.8);
 
@@ -294,6 +306,19 @@ describe('ProjectCollapseContainerComponent', () => {
     expect(localStorage.getItem('caster.askAiPanelWidth')).toBe(
       String(Math.min(520, max)),
     );
+  });
+
+  /**
+   * Verifies: a user who may edit the project but lacks UseAi is not offered Ask AI.
+   * Interacts with: PermissionService.canEditProject and hasPermission (real) over stubbed system permissions.
+   * Data: active project p1 Range; system permission EditProjects without UseAi.
+   */
+  it('offers no Ask AI without UseAi', async () => {
+    await renderContainer([SystemPermission.EditProjects]);
+
+    expect(
+      screen.queryByRole('button', { name: 'Ask AI' }),
+    ).not.toBeInTheDocument();
   });
 
   /**

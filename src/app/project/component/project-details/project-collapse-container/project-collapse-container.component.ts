@@ -20,7 +20,11 @@ import { filter, map, switchMap, take, takeUntil, tap } from 'rxjs/operators';
 import { DesignQuery } from 'src/app/designs/state/design.query';
 import { WorkspaceQuery } from 'src/app/workspace/state';
 import { FileQuery, isFileContentChanged } from 'src/app/files/state';
-import { Project, ProjectPermission } from 'src/app/generated/caster-api';
+import {
+  Project,
+  ProjectPermission,
+  SystemPermission,
+} from 'src/app/generated/caster-api';
 import { CanComponentDeactivate } from 'src/app/sei-cwd-common/cwd-route-guards/can-deactivate.guard';
 import { SignalRService } from 'src/app/shared/signalr/signalr.service';
 import {
@@ -117,6 +121,8 @@ export class ProjectCollapseContainerComponent
   public theme$: Observable<Theme>;
   /** Ask AI changes files, so it is offered to whoever may edit the project. */
   public canEditProject$: Observable<boolean>;
+  /** AI costs money and sends files to an outside model, so it is a permission of its own, on top of editing. */
+  public canUseAi$: Observable<boolean>;
   /** Whether the Ask AI panel is open; it stays open across the project's tabs. */
   readonly assistantOpen = signal(false);
   /** How wide the Ask AI panel is; the planner drags its left edge to change it. */
@@ -141,6 +147,9 @@ export class ProjectCollapseContainerComponent
 
   constructor() {
     this.theme$ = this.currentUserQuery.userTheme$;
+    this.canUseAi$ = this.permissionService.hasPermission(
+      SystemPermission.UseAi,
+    );
   }
 
   ngOnInit() {

@@ -117,7 +117,7 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
         (sidenavToggle)="sidenav.toggle()"
         (editMemberships)="openEditMemberships()"
       >
-        @if (canEditProject$ | async) {
+        @if ((canEditProject$ | async) && (canUseAi$ | async)) {
           <button
             casTopbarActions
             mat-icon-button

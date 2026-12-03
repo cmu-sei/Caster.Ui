@@ -32,7 +32,9 @@ import {
   FileVersion,
   ModelFile,
   Module,
+  SystemPermission,
 } from 'src/app/generated/caster-api';
+import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
 import { ApiStub } from 'src/app/test-utils/api-stub';
 import { dialogRefStub } from 'src/app/test-utils/dialog-refs';
 import { renderComponent } from 'src/app/test-utils/render-component';
@@ -101,6 +103,8 @@ interface Gates {
   canEdit?: boolean;
   canAdminLock?: boolean;
   canManage?: boolean;
+  /** Whether the user holds UseAi; true unless a test says otherwise. */
+  canUseAi?: boolean;
 }
 
 interface Sidebar {
@@ -123,6 +127,8 @@ async function renderEditor(
     ),
     forceUnlockFile: vi.fn((id: string) => of<ModelFile>({ id })),
   } satisfies ApiStub<FilesService>;
+  // canUseAi is a permission the stubbed PermissionService grants, not an input of the editor
+  const { canUseAi, ...inputGates } = gates;
   const { dialogRef } = dialogRefStub<unknown, boolean>(true);
   const confirm = vi.fn(() => dialogRef);
   const aiDialog = dialogRefStub<unknown, ModelFile[]>(aiFiles);
@@ -154,6 +160,9 @@ async function renderEditor(
         useValue: { settings: { Hotkeys: {}, ...settings } },
       },
       { provide: MatDialog, useValue: { open: openDialog } },
+      ...permissionDataProviders({
+        system: canUseAi === false ? [] : [SystemPermission.UseAi],
+      }),
     ],
     inputs: {
       fileId: 'f1',
@@ -165,7 +174,7 @@ async function renderEditor(
       canEdit: false,
       canAdminLock: false,
       canManage: false,
-      ...gates,
+      ...inputGates,
       ...sidebar,
     },
   });
@@ -522,6 +531,22 @@ describe('EditorComponent', () => {
     await renderEditor(
       { canEdit: true },
       { workspaceId: 'ws-1', content: 'old', editorContent: 'old' },
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Edit this file with AI' }),
+    ).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a designer who may edit the file but lacks UseAi gets no Edit with AI.
+   * Interacts with: PermissionService.hasPermission (real) over stubbed system permissions.
+   * Data: a saved directory file; canEdit true, no UseAi.
+   */
+  it('offers no Edit with AI without UseAi', async () => {
+    await renderEditor(
+      { canEdit: true, canUseAi: false },
+      { content: 'old', editorContent: 'old' },
     );
 
     expect(

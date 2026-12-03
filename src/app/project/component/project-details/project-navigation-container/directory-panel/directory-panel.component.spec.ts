@@ -177,6 +177,7 @@ describe('DirectoryPanelComponent', () => {
    */
   it('drafts Terraform for the directory with AI', async () => {
     await renderPanel({
+      system: [SystemPermission.UseAi],
       projects: [
         { projectId: 'p1', permissions: [ProjectPermission.EditProject] },
       ],
@@ -201,6 +202,24 @@ describe('DirectoryPanelComponent', () => {
       }),
     );
     expect(fileUpdated).toHaveBeenCalledWith(saved[0]);
+  });
+
+  /**
+   * Verifies: a user who may edit the project but lacks UseAi is offered no AI drafting.
+   * Interacts with: PermissionService.hasPermission and canEditProject (real).
+   * Data: directory network (dir1) in project p1; an EditProject claim on p1 and no system permissions.
+   */
+  it('offers no AI drafting without UseAi', async () => {
+    await renderPanel({
+      projects: [
+        { projectId: 'p1', permissions: [ProjectPermission.EditProject] },
+      ],
+    });
+
+    expect(
+      screen.queryByText('Draft Terraform with AI'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Draft Design with AI')).not.toBeInTheDocument();
   });
 
   /**

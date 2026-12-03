@@ -19,7 +19,7 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
       <p class="hint">
         {{ usage.calls }} {{ usage.calls === 1 ? 'call' : 'calls' }} to AI
         models drafted for this project{{
-          hasCost(usage.estimatedCostMicros)
+          canViewAiCosts() && hasCost(usage.estimatedCostMicros)
             ? ', about ' +
               dollars(usage.estimatedCostMicros) +
               ' at list prices'
@@ -31,7 +31,7 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
           safety checks and billed all the same.
         }
       </p>
-      @if (usage.unpriced?.length) {
+      @if (canViewAiCosts() && usage.unpriced?.length) {
         <!-- said before the table, so a usage shown in tokens only says why -->
         <p class="hint unpriced" role="note">
           @if (hasCost(usage.estimatedCostMicros)) {
@@ -51,7 +51,9 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
             <th scope="col">Calls</th>
             <th scope="col">Input tokens</th>
             <th scope="col">Output tokens</th>
-            <th scope="col">Estimated cost</th>
+            @if (canViewAiCosts()) {
+              <th scope="col">Estimated cost</th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -61,7 +63,9 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
               <td>{{ task.calls }}</td>
               <td>{{ task.inputTokens | number }}</td>
               <td>{{ task.outputTokens | number }}</td>
-              <td>{{ cost(task.estimatedCostMicros, task.calls) }}</td>
+              @if (canViewAiCosts()) {
+                <td>{{ cost(task.estimatedCostMicros, task.calls) }}</td>
+              }
             </tr>
           }
         </tbody>
@@ -71,7 +75,9 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
             <td>{{ usage.calls }}</td>
             <td>{{ usage.inputTokens | number }}</td>
             <td>{{ usage.outputTokens | number }}</td>
-            <td>{{ cost(usage.estimatedCostMicros, usage.calls) }}</td>
+            @if (canViewAiCosts()) {
+              <td>{{ cost(usage.estimatedCostMicros, usage.calls) }}</td>
+            }
           </tr>
         </tfoot>
       </table>
