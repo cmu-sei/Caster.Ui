@@ -142,7 +142,7 @@ export class RunComponent implements AfterViewInit, OnChanges, OnDestroy {
           }
         },
         error: (err: unknown) => {
-          // A stream that ends because access was removed is not the whole output.
+          // A stream that ends early is not the whole output, whatever ended it.
           const message =
             err instanceof Error
               ? err.message
@@ -155,6 +155,9 @@ export class RunComponent implements AfterViewInit, OnChanges, OnDestroy {
             );
           } else {
             console.log(err);
+            this.addOutput(
+              '\r\n\r\nThe output stopped before the run finished. Reload to see the rest.\r\n',
+            );
           }
         },
       });

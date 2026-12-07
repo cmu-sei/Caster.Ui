@@ -60,6 +60,7 @@ import {
   captureUnhandledRejections,
   flush,
 } from '../../test-utils/unhandled-rx-errors';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { SignalRService } from './signalr.service';
 
 // ---------------------------------------------------------------------------
@@ -566,6 +567,65 @@ describe('SignalRService', () => {
         ['JoinRolesAdmin'],
         ['JoinEnvironmentSetsAdmin'],
       ]);
+    });
+
+    /**
+     * Verifies: each kind of revoked subscription is dropped on its own: after a reconnect every other group is still rejoined, and the revoked one isn't.
+     * Interacts with: FakeHubConnection.trigger (SubscriptionsRevoked), FakeHubConnection.onreconnected callback, FakeHubConnection.invoke.
+     * Data: every join; one subscription revoked per row; then a reconnect.
+     */
+    it.each([
+      { kind: 'Project', id: 'p1', join: ['JoinProject', 'p1'] },
+      { kind: 'ProjectAdmin', id: 'p1', join: ['JoinProjectAdmin', 'p1'] },
+      { kind: 'Group', id: 'g1', join: ['JoinGroup', 'g1'] },
+      { kind: 'Workspace', id: 'w1', join: ['JoinWorkspace', 'w1'] },
+      { kind: 'Design', id: 'de1', join: ['JoinDesign', 'de1'] },
+      { kind: 'WorkspacesAdmin', id: null, join: ['JoinWorkspacesAdmin'] },
+      { kind: 'VlansAdmin', id: null, join: ['JoinVlansAdmin'] },
+      { kind: 'RolesAdmin', id: null, join: ['JoinRolesAdmin'] },
+      {
+        kind: 'EnvironmentSetsAdmin',
+        id: null,
+        join: ['JoinEnvironmentSetsAdmin'],
+      },
+    ])('does not rejoin a revoked $kind', async ({ kind, id, join }) => {
+      const { service, hub } = await connected();
+      joins.forEach(({ join: j }) => j(service));
+      service.joinEnvironmentSetsAdmin();
+      hub.invoke.mockClear();
+      hub.state = signalR.HubConnectionState.Reconnecting;
+      hub.reconnect();
+      await flush();
+      const all = hub.invoke.mock.calls.map((x) => JSON.stringify(x));
+
+      hub.trigger('SubscriptionsRevoked', [{ kind, id }]);
+      hub.invoke.mockClear();
+      hub.reconnect();
+      await flush();
+
+      const rejoined = hub.invoke.mock.calls.map((x) => JSON.stringify(x));
+      expect(rejoined).toEqual(all.filter((x) => x !== JSON.stringify(join)));
+    });
+
+    /**
+     * Verifies: a revocation that only reaches pages other than the project page tells the user that the page has stopped updating; one the project page or the run terminal reports itself doesn't.
+     * Interacts with: FakeHubConnection.trigger (SubscriptionsRevoked), MatSnackBar.open (spy).
+     * Data: Workspace w1 revoked; then Project p1 with Workspace w1; then PlanOutput pl1 alone.
+     */
+    it('tells the user when a page other than the project page stops updating', async () => {
+      const { hub } = await connected();
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      hub.trigger('SubscriptionsRevoked', [{ kind: 'Workspace', id: 'w1' }]);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.calls[0][0]).toContain('stopped updating');
+
+      hub.trigger('SubscriptionsRevoked', [
+        { kind: 'Project', id: 'p1' },
+        { kind: 'Workspace', id: 'w1' },
+      ]);
+      hub.trigger('SubscriptionsRevoked', [{ kind: 'PlanOutput', id: 'pl1' }]);
+      expect(open).toHaveBeenCalledTimes(1);
     });
 
     /**

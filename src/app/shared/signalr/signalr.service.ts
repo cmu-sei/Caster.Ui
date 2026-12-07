@@ -2,6 +2,7 @@
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
 import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ComnAuthService, ComnSettingsService } from '@cmusei/crucible-common';
 import * as signalR from '@microsoft/signalr';
 import { Observable, Subject } from 'rxjs';
@@ -85,6 +86,7 @@ export class SignalRService {
   private groupMembershipService = inject(GroupMembershipService);
   private projectMembershipService = inject(ProjectMembershipService);
   private environmentSetService = inject(EnvironmentSetService);
+  private snackBar = inject(MatSnackBar);
   private projectPresenceService = inject(ProjectPresenceService);
 
   private hubConnection: signalR.HubConnection;
@@ -392,8 +394,34 @@ export class SignalRService {
       (subscriptions: HubSubscription[]) => {
         this.forget(subscriptions ?? []);
         this.revoked.next(subscriptions ?? []);
+        this.noticeStaleView(subscriptions ?? []);
       },
     );
+  }
+
+  /**
+   * A page other than the project page (a workspace, design, memberships or admin page) stops
+   * getting updates when its subscription is revoked, so the user is told. The project page and
+   * the run terminal say so themselves.
+   */
+  private noticeStaleView(subscriptions: HubSubscription[]) {
+    const ownNotice: HubSubscription['kind'][] = [
+      'Project',
+      'PlanOutput',
+      'ApplyOutput',
+    ];
+
+    if (
+      subscriptions.length > 0 &&
+      !subscriptions.some((x) => x.kind === 'Project') &&
+      subscriptions.some((x) => !ownNotice.includes(x.kind))
+    ) {
+      this.snackBar.open(
+        'You no longer have access to some of what this page shows, so it has stopped updating. Reload to see what you can still open.',
+        'Dismiss',
+        { duration: 8000, verticalPosition: 'top' },
+      );
+    }
   }
 
   /** Stops rejoining what the API took away; rejoining would be refused. */

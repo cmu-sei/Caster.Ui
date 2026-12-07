@@ -42,7 +42,10 @@ function streamFailing(chunks: string[], error: Error): IStreamResult<string> {
 async function renderRun(
   run: Run,
   signalROverrides: Partial<
-    Pick<SignalRService, 'startConnection' | 'streamPlanOutput'>
+    Pick<
+      SignalRService,
+      'startConnection' | 'streamPlanOutput' | 'streamApplyOutput'
+    >
   > = {},
 ) {
   mockMatchMedia();
@@ -172,7 +175,7 @@ describe('RunComponent', () => {
           streamFailing(
             ['Plan: '],
             new Error(
-              "An unexpected error occurred invoking 'GetPlanOutput' on the server. HubException: You no longer have access to this output.",
+              'An error occurred on the server while streaming results. HubException: You no longer have access to this output.',
             ),
           ),
         ),
@@ -185,5 +188,63 @@ describe('RunComponent', () => {
       'You no longer have access to this output.',
     ]);
     expect(planOutput).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Verifies: an apply stream the API ends because the reader lost access says so in the terminal, and is not emitted as the apply's output.
+   * Interacts with: SignalRService.streamApplyOutput (stub that errors), the applyOutput output.
+   * Data: run Applying, apply not loaded; one chunk, then the API's streaming error.
+   */
+  it('says so when the apply output stream is revoked', async () => {
+    const { applyOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Applying, planId: 'pl1', applyId: 'ap1' },
+      {
+        streamApplyOutput: vi.fn(() =>
+          streamFailing(
+            ['Applying '],
+            new Error(
+              'An error occurred on the server while streaming results. HubException: You no longer have access to this output.',
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Applying ',
+      'You no longer have access to this output.',
+    ]);
+    expect(applyOutput).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Verifies: a stream that fails for any other reason still says the output stopped early, rather than leaving it looking complete.
+   * Interacts with: SignalRService.streamPlanOutput (stub that errors), the planOutput output.
+   * Data: run Planning; one chunk, then a generic streaming error.
+   */
+  it('says the output stopped early when the stream fails otherwise', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { planOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Planning, planId: 'pl1', applyId: null },
+      {
+        streamPlanOutput: vi.fn(() =>
+          streamFailing(
+            ['Plan: '],
+            new Error(
+              'An error occurred on the server while streaming results.',
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Plan: ',
+      'The output stopped before the run finished. Reload to see the rest.',
+    ]);
+    expect(planOutput).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
   });
 });
