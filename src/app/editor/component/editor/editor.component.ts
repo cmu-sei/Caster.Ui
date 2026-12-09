@@ -274,8 +274,14 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
     // reading; say why instead.
     try {
       this.menuPaste?.dispose();
+      // Stays open until dismissed: the app's 2-second default is too short
+      // to read these, and the message isn't repeated while it shows.
       const watch = watchMenuPaste((message) =>
-        firstValueFrom(this.snackBar.open(message, 'Dismiss').afterDismissed()),
+        firstValueFrom(
+          this.snackBar
+            .open(message, 'Dismiss', { duration: 0 })
+            .afterDismissed(),
+        ),
       );
       this.menuPaste = watch;
       // Only a read that follows the right-click menu is the user's Paste.

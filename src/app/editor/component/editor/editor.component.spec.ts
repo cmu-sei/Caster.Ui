@@ -426,7 +426,7 @@ describe('EditorComponent', () => {
   );
 
   /**
-   * Verifies: while the editor is open, a clipboard read the browser refuses (Monaco's right-click Paste) says why in a snack bar and still fails as before; destroying the editor restores the browser's readText.
+   * Verifies: while the editor is open, a clipboard read the browser refuses (Monaco's right-click Paste) says why in a snack bar that stays open until dismissed, and still fails as before; destroying the editor restores the browser's readText.
    * Interacts with: editorInit, navigator.clipboard.readText (refuses), MatSnackBar.open (spy).
    * Data: main.tf locked by the current user u1; clipboard read refused.
    */
@@ -460,6 +460,7 @@ describe('EditorComponent', () => {
       expect(open).toHaveBeenCalledWith(
         expect.stringContaining('Ctrl+V (⌘V on a Mac)'),
         'Dismiss',
+        { duration: 0 },
       );
 
       fixture.destroy();
