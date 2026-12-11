@@ -28,9 +28,25 @@ function streamOf(chunks: string[]): IStreamResult<string> {
   };
 }
 
+/** A hub stream that sends the given chunks, then fails with `error`. */
+function streamFailing(chunks: string[], error: Error): IStreamResult<string> {
+  return {
+    subscribe: (subscriber: IStreamSubscriber<string>) => {
+      chunks.forEach((c) => subscriber.next(c));
+      subscriber.error(error);
+      return { dispose: vi.fn() };
+    },
+  };
+}
+
 async function renderRun(
   run: Run,
-  signalROverrides: Partial<Pick<SignalRService, 'startConnection'>> = {},
+  signalROverrides: Partial<
+    Pick<
+      SignalRService,
+      'startConnection' | 'streamPlanOutput' | 'streamApplyOutput'
+    >
+  > = {},
 ) {
   mockMatchMedia();
   const signalR = {
@@ -57,7 +73,13 @@ async function renderRun(
     view.fixture.componentInstance.xterm.buffer.active
       .getLine(0)
       ?.translateToString(true);
-  return { ...view, signalR, planOutput, applyOutput, firstLine };
+  const lines = () => {
+    const buffer = view.fixture.componentInstance.xterm.buffer.active;
+    return Array.from({ length: buffer.length }, (_, i) =>
+      buffer.getLine(i)?.translateToString(true),
+    ).filter((x) => x);
+  };
+  return { ...view, signalR, planOutput, applyOutput, firstLine, lines };
 }
 
 describe('RunComponent', () => {
@@ -138,5 +160,91 @@ describe('RunComponent', () => {
     expect(signalR.streamPlanOutput).toHaveBeenCalledWith('pl1');
     expect(planOutput).toHaveBeenCalledWith('Plan: 1 to add');
     expect(firstLine()).toBe('Plan: 1 to add');
+  });
+
+  /**
+   * Verifies: a plan stream the API ends because the reader lost access says so in the terminal, and is not emitted as the whole output.
+   * Interacts with: SignalRService.streamPlanOutput (stub that errors), the planOutput output.
+   * Data: run Planning, plan not loaded; one chunk, then the API's HubException message.
+   */
+  it('says so when the output stream is revoked', async () => {
+    const { planOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Planning, planId: 'pl1', applyId: null },
+      {
+        streamPlanOutput: vi.fn(() =>
+          streamFailing(
+            ['Plan: '],
+            new Error(
+              'An error occurred on the server while streaming results. HubException: You no longer have access to this output.',
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Plan: ',
+      'You no longer have access to this output.',
+    ]);
+    expect(planOutput).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Verifies: an apply stream the API ends because the reader lost access says so in the terminal, and is not emitted as the apply's output.
+   * Interacts with: SignalRService.streamApplyOutput (stub that errors), the applyOutput output.
+   * Data: run Applying, apply not loaded; one chunk, then the API's streaming error.
+   */
+  it('says so when the apply output stream is revoked', async () => {
+    const { applyOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Applying, planId: 'pl1', applyId: 'ap1' },
+      {
+        streamApplyOutput: vi.fn(() =>
+          streamFailing(
+            ['Applying '],
+            new Error(
+              'An error occurred on the server while streaming results. HubException: You no longer have access to this output.',
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Applying ',
+      'You no longer have access to this output.',
+    ]);
+    expect(applyOutput).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Verifies: a stream that fails for any other reason still says the output stopped early, rather than leaving it looking complete.
+   * Interacts with: SignalRService.streamPlanOutput (stub that errors), the planOutput output.
+   * Data: run Planning; one chunk, then a generic streaming error.
+   */
+  it('says the output stopped early when the stream fails otherwise', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { planOutput, lines } = await renderRun(
+      { id: 'run1', status: RunStatus.Planning, planId: 'pl1', applyId: null },
+      {
+        streamPlanOutput: vi.fn(() =>
+          streamFailing(
+            ['Plan: '],
+            new Error(
+              'An error occurred on the server while streaming results.',
+            ),
+          ),
+        ),
+      },
+    );
+    await flush();
+
+    expect(lines()).toEqual([
+      'Plan: ',
+      'The output stopped before the run finished. Reload to see the rest.',
+    ]);
+    expect(planOutput).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
   });
 });

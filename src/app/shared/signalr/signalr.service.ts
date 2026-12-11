@@ -2,8 +2,10 @@
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
 import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ComnAuthService, ComnSettingsService } from '@cmusei/crucible-common';
 import * as signalR from '@microsoft/signalr';
+import { Observable, Subject } from 'rxjs';
 import { DesignModuleService } from 'src/app/designs/state/design-modules/design-module.service';
 import { DesignService } from 'src/app/designs/state/design.service';
 import { VariableService } from 'src/app/designs/state/variables/variables.service';
@@ -41,6 +43,29 @@ import {
   ProjectPresenceService,
 } from 'src/app/project/state/project-presence.service';
 
+/**
+ * A hub group or output stream the API took away from this connection because
+ * the user's permissions changed. `id` is null for the admin pages' groups.
+ */
+export interface HubSubscription {
+  kind:
+    | 'Project'
+    | 'ProjectAdmin'
+    | 'Group'
+    | 'Workspace'
+    | 'Design'
+    | 'WorkspacesAdmin'
+    | 'VlansAdmin'
+    | 'RolesAdmin'
+    | 'EnvironmentSetsAdmin'
+    | 'PlanOutput'
+    | 'ApplyOutput';
+  id: string | null;
+}
+
+/** The message a revoked output stream ends with, from the API's HubException. */
+export const OUTPUT_ACCESS_REVOKED = 'no longer have access to this output';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -61,6 +86,7 @@ export class SignalRService {
   private groupMembershipService = inject(GroupMembershipService);
   private projectMembershipService = inject(ProjectMembershipService);
   private environmentSetService = inject(EnvironmentSetService);
+  private snackBar = inject(MatSnackBar);
   private projectPresenceService = inject(ProjectPresenceService);
 
   private hubConnection: signalR.HubConnection;
@@ -76,6 +102,14 @@ export class SignalRService {
   private connectionPromise: Promise<void> | undefined;
   // The project JoinProject was sent for, on this connection.
   private joinedProjectId: string | null = null;
+  private readonly revoked = new Subject<HubSubscription[]>();
+
+  /**
+   * Subscriptions the API ended because the user lost access, for example on
+   * removal from the project. They are not rejoined on reconnect.
+   */
+  public readonly subscriptionsRevoked$: Observable<HubSubscription[]> =
+    this.revoked.asObservable();
 
   public startConnection(): Promise<void> {
     if (this.connectionPromise !== undefined) {
@@ -351,6 +385,82 @@ export class SignalRService {
     this.addProjectMembershipHandlers();
     this.addEnvironmentSetHandlers();
     this.addPresenceHandlers();
+    this.addAccessHandlers();
+  }
+
+  private addAccessHandlers() {
+    this.hubConnection.on(
+      'SubscriptionsRevoked',
+      (subscriptions: HubSubscription[]) => {
+        this.forget(subscriptions ?? []);
+        this.revoked.next(subscriptions ?? []);
+        this.noticeStaleView(subscriptions ?? []);
+      },
+    );
+  }
+
+  /**
+   * A page other than the project page (a workspace, design, memberships or admin page) stops
+   * getting updates when its subscription is revoked, so the user is told. The project page and
+   * the run terminal say so themselves.
+   */
+  private noticeStaleView(subscriptions: HubSubscription[]) {
+    const ownNotice: HubSubscription['kind'][] = [
+      'Project',
+      'PlanOutput',
+      'ApplyOutput',
+    ];
+
+    if (
+      subscriptions.length > 0 &&
+      !subscriptions.some((x) => x.kind === 'Project') &&
+      subscriptions.some((x) => !ownNotice.includes(x.kind))
+    ) {
+      this.snackBar.open(
+        'You no longer have access to some of what this page shows, so it has stopped updating. Reload to see what you can still open.',
+        'Dismiss',
+        { duration: 8000, verticalPosition: 'top' },
+      );
+    }
+  }
+
+  /** Stops rejoining what the API took away; rejoining would be refused. */
+  private forget(subscriptions: HubSubscription[]) {
+    for (const { kind, id } of subscriptions) {
+      switch (kind) {
+        case 'Project':
+          if (this.projectId === id) {
+            this.projectId = null;
+            this.joinedProjectId = null;
+            this.projectPresenceService.clear();
+          }
+          break;
+        case 'ProjectAdmin':
+          if (this.projectAdminId === id) this.projectAdminId = null;
+          break;
+        case 'Group':
+          if (this.groupId === id) this.groupId = null;
+          break;
+        case 'Workspace':
+          this.workspaceIds.delete(id);
+          break;
+        case 'Design':
+          this.designIds.delete(id);
+          break;
+        case 'WorkspacesAdmin':
+          this.joinedWorkspacesAdmin = false;
+          break;
+        case 'VlansAdmin':
+          this.joinedVlansAdmin = false;
+          break;
+        case 'RolesAdmin':
+          this.joinedRolesAdmin = false;
+          break;
+        case 'EnvironmentSetsAdmin':
+          this.joinedEnvironmentSetsAdmin = false;
+          break;
+      }
+    }
   }
 
   private addFileHandlers() {
