@@ -75,6 +75,14 @@ export class SystemRolesModel {
     ],
     [SystemPermission.ManageModules, 'Allows for making changes to Modules.'],
     [
+      SystemPermission.UseAi,
+      "Allows using AI: drafting Designs and Terraform, Ask AI, and editing files with AI. AI calls cost money and send a directory's files to an outside model. Needed on top of the permission to edit the project.",
+    ],
+    [
+      SystemPermission.ViewAiCosts,
+      "Allows seeing the estimated cost of a project's AI usage. Without it the AI usage panel shows calls and tokens only.",
+    ],
+    [
       SystemPermission.ViewRoles,
       'Allows viewing all Roles and their Permissions. Enables the Roles Administration panel',
     ],
