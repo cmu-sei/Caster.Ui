@@ -5,7 +5,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { Component, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
+import { Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -19,13 +21,16 @@ import {
   ProjectPermissionsService,
   SystemPermission,
 } from 'src/app/generated/caster-api';
-import { SignalRService } from 'src/app/shared/signalr/signalr.service';
+import {
+  HubSubscription,
+  SignalRService,
+} from 'src/app/shared/signalr/signalr.service';
 import { TopbarView } from 'src/app/shared/components/top-bar/topbar.models';
 import { ApiStub } from 'src/app/test-utils/api-stub';
 import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
 import { renderComponent } from 'src/app/test-utils/render-component';
 import { ProjectStore } from '../../../state/project-store.service';
-import { ProjectUI } from '../../../state/project.model';
+import { ProjectObjectType, ProjectUI } from '../../../state/project.model';
 import { ProjectCollapseContainerComponent } from './project-collapse-container.component';
 import { ProjectComponent } from 'src/app/project/component/project-details/project/project.component';
 import { ProjectNavigationContainerComponent } from 'src/app/project/component/project-details/project-navigation-container/project-navigation-container.component';
@@ -70,13 +75,15 @@ async function renderContainer(
   system: SystemPermission[] = [],
   connectionStarted: Promise<void> = Promise.resolve(),
 ) {
+  const revoked = new Subject<HubSubscription[]>();
   const signalR = {
     startConnection: vi.fn(() => connectionStarted),
     joinProject: vi.fn(),
     leaveProject: vi.fn(),
+    subscriptionsRevoked$: revoked.asObservable(),
   } satisfies Pick<
     SignalRService,
-    'startConnection' | 'joinProject' | 'leaveProject'
+    'startConnection' | 'joinProject' | 'leaveProject' | 'subscriptionsRevoked$'
   >;
   const projectPermissionsApi = {
     getMyProjectPermissions: vi.fn((_projectId?: string) =>
@@ -129,7 +136,7 @@ async function renderContainer(
   });
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, signalR, projectPermissionsApi };
+  return { fixture, signalR, projectPermissionsApi, revoked };
 }
 
 describe('ProjectCollapseContainerComponent', () => {
@@ -168,6 +175,61 @@ describe('ProjectCollapseContainerComponent', () => {
     const panel = fixture.debugElement.query(By.directive(InventoryPanelStub));
     expect(panel).not.toBeNull();
     expect(panel.componentInstance.projectId()).toBe('p1');
+  });
+
+  /**
+   * Verifies: when the API revokes the active project's subscription, the page says so and goes home; a revoked other project changes nothing.
+   * Interacts with: SignalRService.subscriptionsRevoked$ (stub Subject), MatSnackBar.open and Router.navigate (spies).
+   * Data: active project p1 Range; p2 revoked, then p1 revoked.
+   */
+  it('leaves the project when access to it is revoked', async () => {
+    const { fixture, revoked } = await renderContainer();
+    const navigate = vi
+      .spyOn(fixture.debugElement.injector.get(Router), 'navigate')
+      .mockResolvedValue(true);
+    const open = vi.spyOn(
+      fixture.debugElement.injector.get(MatSnackBar),
+      'open',
+    );
+
+    revoked.next([{ kind: 'Project', id: 'p2' }]);
+    expect(navigate).not.toHaveBeenCalled();
+
+    revoked.next([{ kind: 'Project', id: 'p1' }]);
+    expect(open).toHaveBeenCalledWith(
+      "You no longer have access to this project. Unsaved changes in it can't be saved.",
+      'Dismiss',
+      expect.anything(),
+    );
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  /**
+   * Verifies: once the project is revoked the page can leave even with unsaved edits, as the unsaved-changes prompt would only keep the user on a project they can't save to, and it doesn't join the project again.
+   * Interacts with: canDeactivate() (the guard's question), SignalRService.subscriptionsRevoked$ (stub Subject) and joinProject (stub), real ProjectStore UI state.
+   * Data: active project p1 Range with an open file tab whose content changed; then p1 revoked; then the sidebar toggled.
+   */
+  it('lets the page leave past unsaved edits once the project is revoked', async () => {
+    const { fixture, revoked, signalR } = await renderContainer();
+    const component = fixture.componentInstance;
+    vi.spyOn(
+      fixture.debugElement.injector.get(Router),
+      'navigate',
+    ).mockResolvedValue(true);
+    const store = fixture.debugElement.injector.get(ProjectStore);
+    store.ui.update('p1', {
+      openTabs: [{ id: 'f1', type: ProjectObjectType.FILE, name: 'main.tf' }],
+    } as Partial<ProjectUI>);
+    vi.spyOn(component, 'isFileContentChanged').mockReturnValue(true);
+    expect(component.canDeactivate()).toBe(false);
+
+    revoked.next([{ kind: 'Project', id: 'p1' }]);
+    signalR.joinProject.mockClear();
+    store.ui.update('p1', { leftSidebarOpen: false } as Partial<ProjectUI>);
+    await fixture.whenStable();
+
+    expect(component.canDeactivate()).toBe(true);
+    expect(signalR.joinProject).not.toHaveBeenCalled();
   });
 
   /**
