@@ -8,6 +8,7 @@ import {
   OnInit,
   inject,
 } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import {
   ComnAuthQuery,
@@ -88,6 +89,7 @@ export class ProjectCollapseContainerComponent
   private signalRService = inject(SignalRService);
   private permissionService = inject(PermissionService);
   private router = inject(Router);
+  private snackBar = inject(MatSnackBar);
 
   public project$: Observable<Project>;
   public project: Project;
@@ -106,6 +108,8 @@ export class ProjectCollapseContainerComponent
   // Set once the page closes, so that a connection that finishes starting afterwards doesn't join the
   // project the page has already left, and show this user as present to the others.
   private destroyed = false;
+  // Set when the API takes the project away: the page is leaving, and nothing on it can be saved.
+  private accessRevoked = false;
 
   constructor() {
     this.theme$ = this.currentUserQuery.userTheme$;
@@ -121,6 +125,28 @@ export class ProjectCollapseContainerComponent
 
     this.currentUser$ = this.currentUserQuery.select();
     this.userService.setCurrentUser();
+
+    // The API ends the project's subscription when the user loses access to it. Leaving can't wait
+    // on the unsaved-changes prompt: nothing can be saved to the project any more.
+    this.signalRService.subscriptionsRevoked$
+      .pipe(
+        filter((revoked) =>
+          revoked.some(
+            (x) =>
+              x.kind === 'Project' && x.id === this.projectQuery.getActiveId(),
+          ),
+        ),
+        takeUntil(this.unsubscribe$),
+      )
+      .subscribe(() => {
+        this.accessRevoked = true;
+        this.snackBar.open(
+          "You no longer have access to this project. Unsaved changes in it can't be saved.",
+          'Dismiss',
+          { duration: 8000, verticalPosition: 'top' },
+        );
+        void this.router.navigate(['/']);
+      });
 
     // Set the page title from configuration file
     this.titleText = this.settingsService.settings.AppTopBarText;
@@ -157,7 +183,7 @@ export class ProjectCollapseContainerComponent
           this.signalRService
             .startConnection()
             .then(() => {
-              if (!this.destroyed) {
+              if (!this.destroyed && !this.accessRevoked) {
                 this.signalRService.joinProject(p.id);
               }
             })
@@ -212,7 +238,7 @@ export class ProjectCollapseContainerComponent
     // check if there are pending changes
     // returning true will navigate without confirmation
     // returning false will show a confirm dialog before navigating away
-    if (!this.projectUI || !this.projectUI.openTabs) {
+    if (this.accessRevoked || !this.projectUI || !this.projectUI.openTabs) {
       return true;
     }
     const thereAreUnsavedChanges = this.projectUI.openTabs.some((tab) => {
