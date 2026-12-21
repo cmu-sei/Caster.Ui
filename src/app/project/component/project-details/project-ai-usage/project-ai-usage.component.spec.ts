@@ -48,7 +48,7 @@ const USAGE: ProjectAiUsage = {
 async function renderUsage(
   answer: (projectId: string) => Observable<ProjectAiUsage>,
   inputs: { projectId: string | undefined } = { projectId: 'p1' },
-  system: SystemPermission[] = [SystemPermission.ViewAiCosts],
+  system: SystemPermission[] = [SystemPermission.ViewAICosts],
 ) {
   const projectsApi = {
     getProjectAiUsage: vi.fn(answer),
@@ -65,16 +65,16 @@ async function renderUsage(
 
 describe('ProjectAiUsageComponent', () => {
   /**
-   * Verifies: without ViewAiCosts the panel lists calls and tokens, and no cost column, total or unpriced note, even when the API sent costs.
+   * Verifies: without ViewAICosts the panel lists calls and tokens, and no cost column, total or unpriced note, even when the API sent costs.
    * Interacts with: ProjectsService.getProjectAiUsage; PermissionService (real) over stubbed system permissions.
-   * Data: the usage with costs and an unpriced model, a user holding UseAi only.
+   * Data: the usage with costs and an unpriced model, a user holding UseAI only.
    */
-  it('shows no costs without ViewAiCosts', async () => {
+  it('shows no costs without ViewAICosts', async () => {
     const user = userEvent.setup();
     await renderUsage(
       () => of({ ...USAGE, unpriced: ['other-model'] }),
       { projectId: 'p1' },
-      [SystemPermission.UseAi],
+      [SystemPermission.UseAI],
     );
     await user.click(screen.getByRole('button', { name: /AI USAGE/ }));
 

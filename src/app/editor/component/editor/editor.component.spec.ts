@@ -103,8 +103,8 @@ interface Gates {
   canEdit?: boolean;
   canAdminLock?: boolean;
   canManage?: boolean;
-  /** Whether the user holds UseAi; true unless a test says otherwise. */
-  canUseAi?: boolean;
+  /** Whether the user holds UseAI; true unless a test says otherwise. */
+  canUseAI?: boolean;
 }
 
 interface Sidebar {
@@ -127,8 +127,8 @@ async function renderEditor(
     ),
     forceUnlockFile: vi.fn((id: string) => of<ModelFile>({ id })),
   } satisfies ApiStub<FilesService>;
-  // canUseAi is a permission the stubbed PermissionService grants, not an input of the editor
-  const { canUseAi, ...inputGates } = gates;
+  // canUseAI is a permission the stubbed PermissionService grants, not an input of the editor
+  const { canUseAI, ...inputGates } = gates;
   const { dialogRef } = dialogRefStub<unknown, boolean>(true);
   const confirm = vi.fn(() => dialogRef);
   const aiDialog = dialogRefStub<unknown, ModelFile[]>(aiFiles);
@@ -161,7 +161,7 @@ async function renderEditor(
       },
       { provide: MatDialog, useValue: { open: openDialog } },
       ...permissionDataProviders({
-        system: canUseAi === false ? [] : [SystemPermission.UseAi],
+        system: canUseAI === false ? [] : [SystemPermission.UseAI],
       }),
     ],
     inputs: {
@@ -539,13 +539,13 @@ describe('EditorComponent', () => {
   });
 
   /**
-   * Verifies: a designer who may edit the file but lacks UseAi gets no Edit with AI.
+   * Verifies: a designer who may edit the file but lacks UseAI gets no Edit with AI.
    * Interacts with: PermissionService.hasPermission (real) over stubbed system permissions.
-   * Data: a saved directory file; canEdit true, no UseAi.
+   * Data: a saved directory file; canEdit true, no UseAI.
    */
-  it('offers no Edit with AI without UseAi', async () => {
+  it('offers no Edit with AI without UseAI', async () => {
     await renderEditor(
-      { canEdit: true, canUseAi: false },
+      { canEdit: true, canUseAI: false },
       { content: 'old', editorContent: 'old' },
     );
 

@@ -215,7 +215,7 @@ describe('ProjectCollapseContainerComponent', () => {
     const user = userEvent.setup();
     const { fixture } = await renderContainer([
       SystemPermission.EditProjects,
-      SystemPermission.UseAi,
+      SystemPermission.UseAI,
     ]);
     const assistant = () =>
       fixture.debugElement.query(By.directive(ProjectAssistantStub));
@@ -244,7 +244,7 @@ describe('ProjectCollapseContainerComponent', () => {
   it('draws Ask AI as a Material icon button', async () => {
     await renderContainer([
       SystemPermission.EditProjects,
-      SystemPermission.UseAi,
+      SystemPermission.UseAI,
     ]);
 
     expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveClass(
@@ -261,7 +261,7 @@ describe('ProjectCollapseContainerComponent', () => {
     const user = userEvent.setup();
     const { fixture } = await renderContainer([
       SystemPermission.EditProjects,
-      SystemPermission.UseAi,
+      SystemPermission.UseAI,
     ]);
     const sidenav = () =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
@@ -289,7 +289,7 @@ describe('ProjectCollapseContainerComponent', () => {
     localStorage.removeItem('caster.askAiPanelWidth');
     const { fixture } = await renderContainer([
       SystemPermission.EditProjects,
-      SystemPermission.UseAi,
+      SystemPermission.UseAI,
     ]);
     const container = fixture.componentInstance;
     const max = Math.floor(window.innerWidth * 0.8);
@@ -309,11 +309,11 @@ describe('ProjectCollapseContainerComponent', () => {
   });
 
   /**
-   * Verifies: a user who may edit the project but lacks UseAi is not offered Ask AI.
+   * Verifies: a user who may edit the project but lacks UseAI is not offered Ask AI.
    * Interacts with: PermissionService.canEditProject and hasPermission (real) over stubbed system permissions.
-   * Data: active project p1 Range; system permission EditProjects without UseAi.
+   * Data: active project p1 Range; system permission EditProjects without UseAI.
    */
-  it('offers no Ask AI without UseAi', async () => {
+  it('offers no Ask AI without UseAI', async () => {
     await renderContainer([SystemPermission.EditProjects]);
 
     expect(

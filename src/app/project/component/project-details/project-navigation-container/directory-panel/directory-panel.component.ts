@@ -145,7 +145,7 @@ export class DirectoryPanelComponent implements OnInit, OnDestroy {
 
   public canEdit$: Observable<boolean>;
   /** AI costs money and sends files to an outside model, so it is a permission of its own, on top of editing. */
-  public canUseAi$: Observable<boolean>;
+  public canUseAI$: Observable<boolean>;
 
   private _destroyed$ = new Subject();
 
@@ -172,8 +172,8 @@ export class DirectoryPanelComponent implements OnInit, OnDestroy {
   contextMenuPosition = { x: '0px', y: '0px' };
 
   ngOnInit() {
-    this.canUseAi$ = this.permissionService.hasPermission(
-      SystemPermission.UseAi,
+    this.canUseAI$ = this.permissionService.hasPermission(
+      SystemPermission.UseAI,
     );
     this.canEdit$ = this.permissionService.canEditProject(
       this.parentDirectory.projectId,

@@ -55,9 +55,9 @@ export class ProjectAiUsageComponent {
   private refresh = inject(AiUsageRefreshService);
   private permissionService = inject(PermissionService);
 
-  /** Without ViewAiCosts the API sends no costs, and the panel has no cost column. */
-  readonly canViewAiCosts = toSignal(
-    this.permissionService.hasPermission(SystemPermission.ViewAiCosts),
+  /** Without ViewAICosts the API sends no costs, and the panel has no cost column. */
+  readonly canViewAICosts = toSignal(
+    this.permissionService.hasPermission(SystemPermission.ViewAICosts),
     { initialValue: false },
   );
 

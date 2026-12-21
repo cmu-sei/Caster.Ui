@@ -104,8 +104,8 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private dialog = inject(MatDialog);
   private permissionService = inject(PermissionService);
   /** Editing with AI costs money and sends the file to an outside model, so it is a permission of its own. */
-  readonly canUseAi$ = this.permissionService.hasPermission(
-    SystemPermission.UseAi,
+  readonly canUseAI$ = this.permissionService.hasPermission(
+    SystemPermission.UseAI,
   );
   private directoryQuery = inject(DirectoryQuery);
   private fileVersionService = inject(FileVersionService);

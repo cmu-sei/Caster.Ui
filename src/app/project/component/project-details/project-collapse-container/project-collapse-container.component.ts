@@ -122,7 +122,7 @@ export class ProjectCollapseContainerComponent
   /** Ask AI changes files, so it is offered to whoever may edit the project. */
   public canEditProject$: Observable<boolean>;
   /** AI costs money and sends files to an outside model, so it is a permission of its own, on top of editing. */
-  public canUseAi$: Observable<boolean>;
+  public canUseAI$: Observable<boolean>;
   /** Whether the Ask AI panel is open; it stays open across the project's tabs. */
   readonly assistantOpen = signal(false);
   /** How wide the Ask AI panel is; the planner drags its left edge to change it. */
@@ -147,8 +147,8 @@ export class ProjectCollapseContainerComponent
 
   constructor() {
     this.theme$ = this.currentUserQuery.userTheme$;
-    this.canUseAi$ = this.permissionService.hasPermission(
-      SystemPermission.UseAi,
+    this.canUseAI$ = this.permissionService.hasPermission(
+      SystemPermission.UseAI,
     );
   }
 

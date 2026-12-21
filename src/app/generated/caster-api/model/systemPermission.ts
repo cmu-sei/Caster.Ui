@@ -16,7 +16,7 @@ Copyright 2021 Carnegie Mellon University. All Rights Reserved.
  */
 
 
-export type SystemPermission = 'CreateProjects' | 'ViewProjects' | 'EditProjects' | 'ManageProjects' | 'ImportProjects' | 'LockFiles' | 'ImportResources' | 'ViewUsers' | 'ManageUsers' | 'ViewWorkspaces' | 'ManageWorkspaces' | 'ViewVLANs' | 'ManageVLANs' | 'ViewRoles' | 'ManageRoles' | 'ViewGroups' | 'ManageGroups' | 'ViewHosts' | 'ManageHosts' | 'ViewModules' | 'ManageModules' | 'ViewInfrastructure' | 'ViewEnvironmentSets' | 'ManageEnvironmentSets' | 'ManageInfrastructure' | 'ManageProjectGroups' | 'UseAi' | 'ViewAiCosts';
+export type SystemPermission = 'CreateProjects' | 'ViewProjects' | 'EditProjects' | 'ManageProjects' | 'ImportProjects' | 'LockFiles' | 'ImportResources' | 'ViewUsers' | 'ManageUsers' | 'ViewWorkspaces' | 'ManageWorkspaces' | 'ViewVLANs' | 'ManageVLANs' | 'ViewRoles' | 'ManageRoles' | 'ViewGroups' | 'ManageGroups' | 'ViewHosts' | 'ManageHosts' | 'ViewModules' | 'ManageModules' | 'ViewInfrastructure' | 'ViewEnvironmentSets' | 'ManageEnvironmentSets' | 'ManageInfrastructure' | 'ManageProjectGroups' | 'UseAI' | 'ViewAICosts';
 
 export const SystemPermission = {
     CreateProjects: 'CreateProjects' as SystemPermission,
@@ -45,7 +45,7 @@ export const SystemPermission = {
     ManageEnvironmentSets: 'ManageEnvironmentSets' as SystemPermission,
     ManageInfrastructure: 'ManageInfrastructure' as SystemPermission,
     ManageProjectGroups: 'ManageProjectGroups' as SystemPermission,
-    UseAi: 'UseAi' as SystemPermission,
-    ViewAiCosts: 'ViewAiCosts' as SystemPermission
+    UseAI: 'UseAI' as SystemPermission,
+    ViewAICosts: 'ViewAICosts' as SystemPermission
 };
 
