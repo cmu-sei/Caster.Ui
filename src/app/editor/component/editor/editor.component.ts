@@ -17,8 +17,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Theme } from '@cmusei/crucible-common';
-import { Observable, Subject } from 'rxjs';
+import { firstValueFrom, Observable, Subject } from 'rxjs';
 import { filter, switchMap, take, takeUntil, tap } from 'rxjs/operators';
 import {
   FileVersionQuery,
@@ -40,6 +41,7 @@ import {
   AiTerraformDraftDialogData,
 } from '../ai-terraform-draft-dialog/ai-terraform-draft-dialog.component';
 import { CurrentUserQuery } from 'src/app/users/state';
+import { MenuPasteWatch, watchMenuPaste } from '../../editor-menu-paste';
 import { FileQuery, FileService, isSameContent } from '../../../files/state';
 import { ModuleQuery, ModuleService } from '../../../modules/state';
 import { ComnSettingsService } from '@cmusei/crucible-common';
@@ -114,6 +116,7 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private changeDetectorRef = inject(ChangeDetectorRef);
   private confirmService = inject(CrucibleDialogService);
   private settingsService = inject(ComnSettingsService);
+  private snackBar = inject(MatSnackBar);
 
   readonly fileId = input<string>(undefined);
   readonly modules = input<Module[]>(undefined);
@@ -152,6 +155,7 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private keydownListener: ((e: KeyboardEvent) => void) | null = null;
   private captureKeydownListener: ((e: KeyboardEvent) => void) | null = null;
   private editorDomNode: HTMLElement | null = null;
+  private menuPaste: MenuPasteWatch | null = null;
   public breadcrumbString = '';
 
   ngOnInit(): void {
@@ -284,6 +288,27 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
       }
     } catch (err) {
       console.warn('Monaco keybinding configuration failed:', err);
+    }
+    // Right-click Paste fails silently when the browser blocks clipboard
+    // reading; say why instead.
+    try {
+      this.menuPaste?.dispose();
+      // Stays open until dismissed: the app's 2-second default is too short
+      // to read these, and the message isn't repeated while it shows.
+      const watch = watchMenuPaste((message) =>
+        firstValueFrom(
+          this.snackBar
+            .open(message, 'Dismiss', { duration: 0 })
+            .afterDismissed(),
+        ),
+      );
+      this.menuPaste = watch;
+      // Only a read that follows the right-click menu is the user's Paste.
+      (
+        editor as { onContextMenu(listener: () => void): unknown }
+      ).onContextMenu(() => watch.arm());
+    } catch (err) {
+      console.warn('Paste message setup failed:', err);
     }
     this.updateModelLanguage();
     // setValue (isFlush) re-detects the line ending from the new content
@@ -598,6 +623,7 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
       }
     }
 
+    this.menuPaste?.dispose();
     this.ngxEditor?.dispose();
   }
 }
