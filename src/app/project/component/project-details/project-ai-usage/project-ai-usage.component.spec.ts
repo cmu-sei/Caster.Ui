@@ -82,7 +82,9 @@ describe('ProjectAiUsageComponent', () => {
       screen.queryByRole('columnheader', { name: 'Estimated cost' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/at list prices/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/no price set/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/recorded without a price/),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Calls' })).toBeVisible();
   });
 
@@ -154,7 +156,7 @@ describe('ProjectAiUsageComponent', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /The estimate leaves out calls to local-model made with no price set\. A price added under Ai:Prices on the Caster API applies to later calls only\./,
+        /The estimate leaves out calls to local-model recorded without a price\. A price added under Ai:Prices on the Caster API applies to later calls only\./,
       ),
     ).toBeInTheDocument();
   });
@@ -194,7 +196,7 @@ describe('ProjectAiUsageComponent', () => {
 
     expect(screen.queryByText(/at list prices/)).not.toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(
-      'There is no cost estimate: the calls to local-model were made with no price set. A price added under Ai:Prices on the Caster API applies to later calls only.',
+      'There is no cost estimate: the calls to local-model were recorded without a price. A price added under Ai:Prices on the Caster API applies to later calls only.',
     );
     const brief = screen.getByRole('row', {
       name: /Terraform from a scenario brief/,
@@ -235,7 +237,7 @@ describe('ProjectAiUsageComponent', () => {
 
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(
-      'There is no cost estimate: the calls to us.anthropic.claude-sonnet-5-5, local-model were made with no price set.',
+      'There is no cost estimate: the calls to us.anthropic.claude-sonnet-5-5, local-model were recorded without a price.',
     );
     expect(
       note.compareDocumentPosition(screen.getByRole('table')) &

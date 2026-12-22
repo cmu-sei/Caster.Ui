@@ -36,10 +36,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
         <p class="hint unpriced" role="note">
           @if (hasCost(usage.estimatedCostMicros)) {
             The estimate leaves out calls to
-            {{ usage.unpriced.join(', ') }} made with no price set.
+            {{ usage.unpriced.join(', ') }} recorded without a price.
           } @else {
             There is no cost estimate: the calls to
-            {{ usage.unpriced.join(', ') }} were made with no price set.
+            {{ usage.unpriced.join(', ') }} were recorded without a price.
           }
           A price added under Ai:Prices on the Caster API applies to later calls
           only.
