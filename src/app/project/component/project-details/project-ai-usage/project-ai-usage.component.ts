@@ -145,7 +145,8 @@ export class ProjectAiUsageComponent {
     if (!this.hasCost(micros)) {
       return '';
     }
-    return micros < 10_000
+    // a model priced at zero is free, which is not a small charge
+    return micros > 0 && micros < 10_000
       ? 'under $0.01'
       : `$${(micros / 1_000_000).toFixed(2)}`;
   }

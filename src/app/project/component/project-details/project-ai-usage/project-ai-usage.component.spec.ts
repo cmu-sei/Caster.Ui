@@ -138,7 +138,7 @@ describe('ProjectAiUsageComponent', () => {
   });
 
   /**
-   * Verifies: a model with no price is left out of the total, which still shows for the rest, and is named so it can be priced.
+   * Verifies: a model with no price is left out of the total, which still shows for the rest, and is named.
    * Interacts with: ProjectsService.getProjectAiUsage.
    * Data: the usage above with a local model unpriced; the rest comes to $0.54.
    */
@@ -154,7 +154,7 @@ describe('ProjectAiUsageComponent', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /The estimate leaves out local-model, which has no price set\. Add one under Ai:Prices on the Caster API\./,
+        /The estimate leaves out calls to local-model made with no price set\. A price added under Ai:Prices on the Caster API applies to later calls only\./,
       ),
     ).toBeInTheDocument();
   });
@@ -194,7 +194,7 @@ describe('ProjectAiUsageComponent', () => {
 
     expect(screen.queryByText(/at list prices/)).not.toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(
-      'There is no cost estimate: local-model has no price set. Add one under Ai:Prices on the Caster API.',
+      'There is no cost estimate: the calls to local-model were made with no price set. A price added under Ai:Prices on the Caster API applies to later calls only.',
     );
     const brief = screen.getByRole('row', {
       name: /Terraform from a scenario brief/,
@@ -235,7 +235,7 @@ describe('ProjectAiUsageComponent', () => {
 
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(
-      'There is no cost estimate: us.anthropic.claude-sonnet-5-5, local-model have no price set.',
+      'There is no cost estimate: the calls to us.anthropic.claude-sonnet-5-5, local-model were made with no price set.',
     );
     expect(
       note.compareDocumentPosition(screen.getByRole('table')) &
@@ -312,6 +312,35 @@ describe('ProjectAiUsageComponent', () => {
     expect(
       screen.getByRole('button', { name: /AI USAGE/ }),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a model priced at zero reads as free, not as a charge under a cent or as unpriced.
+   * Interacts with: ProjectsService.getProjectAiUsage.
+   * Data: one design call that cost 0.
+   */
+  it('shows a free call as $0.00', async () => {
+    const user = userEvent.setup();
+    await renderUsage(() =>
+      of({
+        ...USAGE,
+        estimatedCostMicros: 0,
+        byTask: [
+          {
+            name: 'design',
+            calls: 1,
+            inputTokens: 10,
+            outputTokens: 10,
+            estimatedCostMicros: 0,
+          },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /AI USAGE/ }));
+
+    expect(
+      screen.getByRole('row', { name: /Draft Design with AI/ }),
+    ).toHaveTextContent('$0.00');
   });
 
   /**

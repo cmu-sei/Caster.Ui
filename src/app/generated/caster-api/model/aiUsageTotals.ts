@@ -34,7 +34,7 @@ export interface AiUsageTotals {
     cacheReadTokens?: number;
     cacheWriteTokens?: number;
     /**
-     * The estimated cost in millionths of a US dollar (1,000,000 is $1), from the prices in the Ai:Prices setting, of the calls whose models have a price; null when none has. A whole number, so no rounding is left to the client.
+     * The estimated cost in millionths of a US dollar (1,000,000 is $1), at the Ai:Prices in effect when each call was made, of the calls whose models had a price then; null when none had. A whole number, so no rounding is left to the client.
      */
     estimatedCostMicros?: number | null;
 }
