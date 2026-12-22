@@ -35,12 +35,12 @@ export interface ProjectAiUsage {
     cacheReadTokens?: number;
     cacheWriteTokens?: number;
     /**
-     * The estimated cost in millionths of a US dollar (1,000,000 is $1), at the Ai:Prices in effect when each call was made, of the calls whose models had a price then; null when none had. A whole number, so no rounding is left to the client.
+     * The estimated cost in millionths of a US dollar (1,000,000 is $1), at the Ai:Prices in effect when each call was made, of the calls recorded with a cost; null when none was. A whole number, so no rounding is left to the client.
      */
     estimatedCostMicros?: number | null;
     projectId?: string;
     /**
-     * Models with calls recorded without a cost, which the estimate leaves out: the model had no configured price then, or one too large to be right
+     * Models with calls recorded without a cost, which the estimate leaves out: the model had no configured price then, or one that cannot be right, or the call was made before costs were recorded
      */
     unpriced?: Array<string> | null;
     firstCall?: string | null;
