@@ -778,4 +778,28 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
     expect(moduleList.selectedModule()?.id).toBe('m3');
   });
+
+  /**
+   * Verifies: closing the editor cancels a module lookup still in progress.
+   * Interacts with: ModulesService.getModule (Subject stub).
+   * Data: m1 picked and not answered.
+   */
+  it('cancels a pending module lookup when it closes', async () => {
+    const { fixture, modulesApi } = await renderEditor(
+      { canEdit: true },
+      {},
+      { sidebarOpen: true, sidebarView: 'modules' },
+    );
+    const pending = new Subject<Module>();
+    modulesApi.getModule.mockReturnValueOnce(pending);
+    (
+      fixture.debugElement.query(By.directive(ModuleListStub))
+        .componentInstance as ModuleListStub
+    ).getModule.emit({ id: 'm1', name: 'vm' });
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
+  });
 });

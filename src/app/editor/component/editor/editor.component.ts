@@ -617,6 +617,7 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.moduleLookup?.unsubscribe();
     this.unsubscribe$.next(null);
     this.unsubscribe$.complete();
 

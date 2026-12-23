@@ -12,7 +12,7 @@ import {
   input,
 } from '@angular/core';
 import { BehaviorSubject, forkJoin, Observable } from 'rxjs';
-import { finalize, take } from 'rxjs/operators';
+import { finalize, take, tap } from 'rxjs/operators';
 import { DesignModuleQuery } from 'src/app/designs/state/design-modules/design-module.query';
 import { DesignModuleService } from 'src/app/designs/state/design-modules/design-module.service';
 import { VariablesQuery } from 'src/app/designs/state/variables/variables.query';
@@ -153,7 +153,8 @@ export class DesignModuleComponent implements OnInit, OnChanges {
       // in case signalR missed an update
       const designModule = this.designModule();
       const module = this.module();
-      if (!designModule.values || !module.versions) {
+      const firstLoad = !designModule.values || !module.versions;
+      if (firstLoad) {
         this.loading = true;
       }
 
@@ -161,7 +162,17 @@ export class DesignModuleComponent implements OnInit, OnChanges {
         designModule: this.designModuleService.load(designModule.id),
         module: this.moduleService.loadModuleById(module.id, this.projectId()),
       })
-        .pipe(finalize(() => (this.loading = false)))
+        .pipe(
+          tap({
+            error: () => {
+              // the form can't be shown without what failed to load
+              if (firstLoad) {
+                this.isEditing = false;
+              }
+            },
+          }),
+          finalize(() => (this.loading = false)),
+        )
         .subscribe();
     }
   }
@@ -174,7 +185,10 @@ export class DesignModuleComponent implements OnInit, OnChanges {
       this.loading = true;
       this.moduleService
         .loadModuleById(this.module().id, this.projectId())
-        .pipe(finalize(() => (this.loading = false)))
+        .pipe(
+          tap({ error: () => (this.showOutputs = false) }),
+          finalize(() => (this.loading = false)),
+        )
         .subscribe();
     }
   }

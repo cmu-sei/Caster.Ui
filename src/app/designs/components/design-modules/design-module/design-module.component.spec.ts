@@ -79,6 +79,7 @@ async function renderDesignModule(
   shown: DesignModule = designModule,
   outsideAccess = false,
   getModule: () => Observable<Module> = () => of(structuredClone(module)),
+  shownModule: Module = module,
 ) {
   const designModulesApi = {
     getDesignModule: vi.fn((_id: string) =>
@@ -113,7 +114,7 @@ async function renderDesignModule(
     ],
     inputs: {
       designModule: shown,
-      module,
+      module: shownModule,
       projectId: 'p1',
       outsideAccess,
       canEdit,
@@ -355,31 +356,63 @@ describe('DesignModuleComponent', () => {
   });
 
   /**
-   * Verifies: a failed lookup reports its error and does not leave the card loading.
-   * Interacts with: ModulesService.getModule (stub, failing), loading$.
-   * Data: design module web; Edit, then View Module Outputs.
+   * Verifies: a failed first lookup reports its error, stops loading and closes the panel, which has nothing to show; the form would throw without versions.
+   * Interacts with: ModulesService.getModule (stub, failing), loading$, the variables and outputs stubs.
+   * Data: a card as a Design first lists it, its module with no versions; Edit, then View Module Outputs.
    */
   it.each(['Edit', 'View Module Outputs'])(
-    '%s stops loading when the lookup fails',
+    '%s closes again when the first lookup fails',
     async (name) => {
       const error = new Error('boom');
       const errors = captureUnhandledRxErrors();
-      const { fixture, user } = await renderDesignModule(
+      const { fixture, user, variablesEditor } = await renderDesignModule(
         true,
         undefined,
         undefined,
-        { ...designModule, values: undefined },
+        undefined,
         false,
         () => throwError(() => error),
+        { ...module, versions: null },
       );
       const loading: boolean[] = [];
       fixture.componentInstance.loading$.subscribe((x) => loading.push(x));
 
       await user.click(screen.getByRole('button', { name }));
       await flush();
+      fixture.detectChanges();
 
       expect(errors).toEqual([error]);
       expect(loading).toEqual([false, true, false]);
+      expect(variablesEditor()).toBeUndefined();
+      expect(
+        fixture.debugElement.query(By.directive(ModuleOutputsStub)),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
     },
   );
+
+  /**
+   * Verifies: a failed background refresh reports its error and keeps the form open on the data it has.
+   * Interacts with: ModulesService.getModule (stub, failing), the variables stub.
+   * Data: a card with its values and versions loaded.
+   */
+  it('keeps the form open when a refresh fails', async () => {
+    const error = new Error('boom');
+    const errors = captureUnhandledRxErrors();
+    const { fixture, user, variablesEditor } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => throwError(() => error),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await flush();
+    fixture.detectChanges();
+
+    expect(errors).toEqual([error]);
+    expect(variablesEditor()).toBeDefined();
+  });
 });
