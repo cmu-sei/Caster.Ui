@@ -6,7 +6,7 @@ import { Component, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -78,6 +78,7 @@ async function renderDesignModule(
   saveEdit: () => Subject<DesignModule> = () => new Subject<DesignModule>(),
   shown: DesignModule = designModule,
   outsideAccess = false,
+  getModule: () => Observable<Module> = () => of(structuredClone(module)),
 ) {
   const designModulesApi = {
     getDesignModule: vi.fn((_id: string) =>
@@ -92,7 +93,7 @@ async function renderDesignModule(
     ),
   } satisfies ApiStub<DesignsModulesService>;
   const modulesApi = {
-    getModule: vi.fn((_id: string) => of<Module>(structuredClone(module))),
+    getModule: vi.fn(getModule),
   } satisfies ApiStub<ModulesService>;
   const { dialogRef } = dialogRefStub<unknown, boolean>(false);
   const confirm = vi.fn(() => dialogRef);
@@ -352,4 +353,33 @@ describe('DesignModuleComponent', () => {
       screen.queryByText("Outside the project's Module Scopes"),
     ).not.toBeInTheDocument();
   });
+
+  /**
+   * Verifies: a failed lookup reports its error and does not leave the card loading.
+   * Interacts with: ModulesService.getModule (stub, failing), loading$.
+   * Data: design module web; Edit, then View Module Outputs.
+   */
+  it.each(['Edit', 'View Module Outputs'])(
+    '%s stops loading when the lookup fails',
+    async (name) => {
+      const error = new Error('boom');
+      const errors = captureUnhandledRxErrors();
+      const { fixture, user } = await renderDesignModule(
+        true,
+        undefined,
+        undefined,
+        { ...designModule, values: undefined },
+        false,
+        () => throwError(() => error),
+      );
+      const loading: boolean[] = [];
+      fixture.componentInstance.loading$.subscribe((x) => loading.push(x));
+
+      await user.click(screen.getByRole('button', { name }));
+      await flush();
+
+      expect(errors).toEqual([error]);
+      expect(loading).toEqual([false, true, false]);
+    },
+  );
 });

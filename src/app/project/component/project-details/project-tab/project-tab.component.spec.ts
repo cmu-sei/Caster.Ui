@@ -448,7 +448,7 @@ describe('ProjectTabComponent', () => {
 
     expect(modulesApi.getAllModules).toHaveBeenCalledWith(
       false,
-      false,
+      true,
       false,
       undefined,
       'p1',

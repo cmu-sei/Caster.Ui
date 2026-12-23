@@ -418,6 +418,14 @@ describe('DesignModulesComponent', () => {
       undefined,
       'p1',
     );
+    // The Design's own Modules are listed with the project too, which is what the API checks.
+    expect(modulesApi.getAllModules).toHaveBeenCalledWith(
+      true,
+      true,
+      false,
+      'd1',
+      'p1',
+    );
     await user.click(screen.getByRole('button', { name: 'Add Module' }));
     await fixture.whenStable();
 

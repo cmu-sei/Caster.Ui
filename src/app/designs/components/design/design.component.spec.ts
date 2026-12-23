@@ -55,7 +55,7 @@ async function renderDesign(canEdit: boolean) {
       { provide: VariablesService, useValue: variablesApi },
       { provide: SignalRService, useValue: signalR },
     ],
-    inputs: { designId: 'd1', canEdit },
+    inputs: { designId: 'd1', projectId: 'p1', canEdit },
   });
   await view.fixture.whenStable();
   const stub = <T>(type: new (...args: never[]) => T): T =>
@@ -166,5 +166,21 @@ describe('DesignComponent', () => {
       'false',
     );
     expect(stub(DesignModulesStub).designId()).toBe('d1');
+  });
+
+  /**
+   * Verifies: the modules panel gets the Design and its project.
+   * Interacts with: the design-modules stub's inputs.
+   * Data: design d1 of project p1.
+   */
+  it('gives the modules panel the project', async () => {
+    const { fixture, stub } = await renderDesign(true);
+    TestBed.inject(DesignStore).set([
+      { id: 'd1', name: 'Net', enabled: false },
+    ]);
+    fixture.detectChanges();
+
+    expect(stub(DesignModulesStub).designId()).toBe('d1');
+    expect(stub(DesignModulesStub).projectId()).toBe('p1');
   });
 });

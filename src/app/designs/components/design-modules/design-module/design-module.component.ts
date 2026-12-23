@@ -160,9 +160,9 @@ export class DesignModuleComponent implements OnInit, OnChanges {
       forkJoin({
         designModule: this.designModuleService.load(designModule.id),
         module: this.moduleService.loadModuleById(module.id, this.projectId()),
-      }).subscribe(() => {
-        this.loading = false;
-      });
+      })
+        .pipe(finalize(() => (this.loading = false)))
+        .subscribe();
     }
   }
 
@@ -174,9 +174,8 @@ export class DesignModuleComponent implements OnInit, OnChanges {
       this.loading = true;
       this.moduleService
         .loadModuleById(this.module().id, this.projectId())
-        .subscribe(() => {
-          this.loading = false;
-        });
+        .pipe(finalize(() => (this.loading = false)))
+        .subscribe();
     }
   }
 

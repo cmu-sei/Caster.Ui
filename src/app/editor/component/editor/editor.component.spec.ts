@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { FileQuery } from 'src/app/files/state/file.query';
@@ -38,9 +38,14 @@ import {
   SystemPermission,
 } from 'src/app/generated/caster-api';
 import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
+import { ModuleStore } from 'src/app/modules/state/module.store';
 import { ApiStub } from 'src/app/test-utils/api-stub';
 import { dialogRefStub } from 'src/app/test-utils/dialog-refs';
 import { renderComponent } from 'src/app/test-utils/render-component';
+import {
+  captureUnhandledRxErrors,
+  flush,
+} from 'src/app/test-utils/unhandled-rx-errors';
 import { CurrentUserStore } from 'src/app/users/state/user.store';
 import { EditorComponent } from './editor.component';
 import { ModuleListComponent } from 'src/app/editor/component/module-list/module-list.component';
@@ -735,5 +740,42 @@ describe('EditorComponent', () => {
       moduleName: 'web',
       projectId: 'p1',
     });
+  });
+
+  /**
+   * Verifies: the insert dialog's module comes from the lookup for the project: a refused one selects nothing though the store holds the module, and an answer for an earlier pick does not replace a later one.
+   * Interacts with: ModulesService.getModule (stub), the real ModuleStore, the module-list stub's selectedModule input.
+   * Data: m1 cached with versions and refused; then m2, answered after m3 was picked.
+   */
+  it('selects a module only from its own lookup', async () => {
+    const error = new Error('not found');
+    const errors = captureUnhandledRxErrors();
+    const { fixture, modulesApi } = await renderEditor(
+      { canEdit: true },
+      {},
+      { sidebarOpen: true, sidebarView: 'modules' },
+    );
+    TestBed.inject(ModuleStore).set([
+      { id: 'm1', name: 'vm', versions: [{ id: 'v1', name: '1.0.0' }] },
+    ]);
+    const moduleList = fixture.debugElement.query(By.directive(ModuleListStub))
+      .componentInstance as ModuleListStub;
+
+    modulesApi.getModule.mockReturnValueOnce(throwError(() => error));
+    moduleList.getModule.emit({ id: 'm1', name: 'vm' });
+    await flush();
+    fixture.detectChanges();
+    expect(errors).toEqual([error]);
+    expect(moduleList.selectedModule()).toBeUndefined();
+
+    const late = new Subject<Module>();
+    modulesApi.getModule
+      .mockReturnValueOnce(late)
+      .mockReturnValueOnce(of({ id: 'm3', name: 'three' }));
+    moduleList.getModule.emit({ id: 'm2', name: 'two' });
+    moduleList.getModule.emit({ id: 'm3', name: 'three' });
+    late.next({ id: 'm2', name: 'two' });
+    fixture.detectChanges();
+    expect(moduleList.selectedModule()?.id).toBe('m3');
   });
 });

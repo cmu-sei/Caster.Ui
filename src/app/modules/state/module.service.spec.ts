@@ -166,10 +166,10 @@ describe('ModuleService', () => {
     });
 
     /**
-     * Verifies: loadByDesignId passes the design id as the fourth argument,
+     * Verifies: loadByDesignId passes the design and project ids,
      *   with forceUpdate false.
      * Interacts with: ModulesService.getAllModules (stub).
-     * Data: design g1, versions and counts requested.
+     * Data: design g1 of project p1, versions and counts requested.
      */
     it('loadByDesignId() filters by design', async () => {
       const api = {
@@ -177,9 +177,15 @@ describe('ModuleService', () => {
       } satisfies ApiStub<ModulesService>;
       const { service, query } = setup(api);
 
-      await firstValueFrom(service.loadByDesignId('g1', true, false));
+      await firstValueFrom(service.loadByDesignId('g1', true, false, 'p1'));
 
-      expect(api.getAllModules).toHaveBeenCalledWith(true, false, false, 'g1');
+      expect(api.getAllModules).toHaveBeenCalledWith(
+        true,
+        false,
+        false,
+        'g1',
+        'p1',
+      );
       expect(query.getAll()).toEqual([mod()]);
       expect(query.getValue().loading).toBe(false);
     });
@@ -204,14 +210,14 @@ describe('ModuleService', () => {
     ];
 
     /**
-     * Verifies: each loading-tracked call passes the error on and leaves the
-     *   loading flag on.
+     * Verifies: each loading-tracked call passes the error on and clears the
+     *   loading flag.
      * Interacts with: the named ModulesService method (throwError stub);
      *   ModuleStore.setLoading.
      * Data: stored m1 (loading false); the API errors with 'boom'.
      */
     it.each(rows)(
-      '$method leaves loading on when the API fails',
+      '$method clears loading when the API fails',
       async ({ api, call }) => {
         const { service, query } = setup(api(), [mod()]);
         expect(query.getValue().loading).toBe(false);
@@ -221,7 +227,7 @@ describe('ModuleService', () => {
         );
 
         expect(error).toEqual(new Error('boom'));
-        expect(query.getValue().loading).toBe(true);
+        expect(query.getValue().loading).toBe(false);
       },
     );
 

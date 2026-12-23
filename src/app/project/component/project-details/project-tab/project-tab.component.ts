@@ -140,7 +140,7 @@ export class ProjectTabComponent
       this.project().id,
     );
     this.moduleService
-      .loadForProject(this.project().id, false)
+      .loadForProject(this.project().id, true)
       .pipe(take(1))
       .subscribe((modules) => this.modules.set(modules));
     this.sidebarOpen$ = this.projectQuery.getRightSidebarOpen$(
