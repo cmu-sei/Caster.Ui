@@ -8,6 +8,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   OnChanges,
+  OnDestroy,
   inject,
   input,
 } from '@angular/core';
@@ -61,7 +62,7 @@ import { ModuleOutputsComponent } from '../../module-outputs/module-outputs.comp
     AsyncPipe,
   ],
 })
-export class DesignModuleComponent implements OnInit, OnChanges {
+export class DesignModuleComponent implements OnInit, OnChanges, OnDestroy {
   private confirmationService = inject(CrucibleDialogService);
   private designModuleService = inject(DesignModuleService);
   private moduleService = inject(ModuleService);
@@ -131,6 +132,10 @@ export class DesignModuleComponent implements OnInit, OnChanges {
     }
   }
 
+  ngOnDestroy() {
+    this.lookup?.unsubscribe();
+  }
+
   delete() {
     this.confirmationService
       .confirm({
@@ -187,17 +192,13 @@ export class DesignModuleComponent implements OnInit, OnChanges {
     this.showOutputs = !this.showOutputs;
 
     if (this.showOutputs) {
-      const firstLoad = !this.module().versions;
       this.loading = true;
       this.lookup = this.moduleService
         .loadModuleById(this.module().id, this.projectId())
         .pipe(
           tap({
-            error: () => {
-              if (firstLoad) {
-                this.showOutputs = false;
-              }
-            },
+            // the outputs already here may be another version's
+            error: () => (this.showOutputs = false),
           }),
           finalize(() => (this.loading = false)),
         )

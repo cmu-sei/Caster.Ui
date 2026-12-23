@@ -86,6 +86,8 @@ interface Setup {
   create?: () => Observable<DesignModule>;
   /** The Modules the Design already uses, as the API lists them by Design. */
   used?: Module[];
+  /** Answers that list in place of used. */
+  usedList?: Observable<Module[]>;
   /** Modules another page left in the store. */
   inStore?: Module[];
   access?: () => Observable<ProjectModuleAccess>;
@@ -113,17 +115,16 @@ async function renderDesignModules({
       values: [],
     }),
   used = [],
+  usedList,
   inStore = [],
   access = () => of<ProjectModuleAccess>({ restricted: false }),
 }: Setup) {
   const modulesApi = {
     // The fourth argument is the Design the Modules are listed for.
     getAllModules: vi.fn((...args: unknown[]) =>
-      of<Module[]>(
-        args[3]
-          ? structuredClone(used)
-          : [{ id: 'mod1', name: 'web server', path: 'g/web' }],
-      ),
+      args[3]
+        ? (usedList ?? of<Module[]>(structuredClone(used)))
+        : of<Module[]>([{ id: 'mod1', name: 'web server', path: 'g/web' }]),
     ),
     getModule: vi.fn((_id: string) => of<Module>(structuredClone(picked))),
   } satisfies ApiStub<ModulesService>;
@@ -420,7 +421,7 @@ describe('DesignModulesComponent', () => {
     );
     // The Design's own Modules are listed with the project too, which is what the API checks.
     expect(modulesApi.getAllModules).toHaveBeenCalledWith(
-      true,
+      false,
       true,
       false,
       'd1',
@@ -486,5 +487,34 @@ describe('DesignModulesComponent', () => {
 
     expect(designModules().map((d) => d.outsideAccess())).toEqual([false]);
     expect(errors).toEqual([]);
+  });
+
+  /**
+   * Verifies: listing the Design's Modules keeps the versions a lookup already loaded, which an open form uses.
+   * Interacts with: ModulesService.getAllModules (stub), the real ModuleService and ModuleStore, the design module stub's module input.
+   * Data: mod1 in the store with v1; the API lists it for the Design with versions null, as it does.
+   */
+  it("keeps loaded versions when the Design's modules are listed", async () => {
+    const listed = new Subject<Module[]>();
+    const { fixture, designModules } = await renderDesignModules({
+      canEdit: true,
+      usedList: listed,
+    });
+    TestBed.inject(ModuleStore).upsertMany([
+      {
+        id: 'mod1',
+        name: 'web server',
+        versions: [{ id: 'ver1', name: 'v1' }],
+      },
+    ]);
+
+    listed.next([
+      { id: 'mod1', name: 'web server', path: 'g/web', versions: null },
+    ]);
+    fixture.detectChanges();
+
+    expect(designModules()[0].module()?.versions).toEqual([
+      { id: 'ver1', name: 'v1' },
+    ]);
   });
 });

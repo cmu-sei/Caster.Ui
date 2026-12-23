@@ -108,8 +108,9 @@ export class DesignModulesComponent implements OnInit {
       .loadProjectAccess(this.projectId())
       .pipe(catchError(() => of(null)))
       .subscribe((access) => this.access.set(access));
+    // The API's lists never hold versions: asking would replace loaded ones with none.
     this.moduleService
-      .loadByDesignId(this.designId(), true, true, this.projectId())
+      .loadByDesignId(this.designId(), false, true, this.projectId())
       .subscribe();
 
     this.designModules$ = this.designModuleQuery.getByDesignId(this.designId());

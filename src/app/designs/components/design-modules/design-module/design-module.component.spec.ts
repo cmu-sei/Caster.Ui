@@ -392,11 +392,11 @@ describe('DesignModuleComponent', () => {
   );
 
   /**
-   * Verifies: with its data loaded, the form shows while a refresh is pending, and a failed refresh reports its error and leaves the open panel as it is.
+   * Verifies: with its data loaded, the form shows while a refresh is pending, and a failed refresh reports its error and keeps the form; a failed Outputs lookup closes the panel, as the outputs already here may be another version's.
    * Interacts with: ModulesService.getModule (Subject stub), the variables and outputs stubs.
    * Data: a card with its values and versions loaded; Edit, then View Module Outputs.
    */
-  it('keeps a panel open when a refresh fails', async () => {
+  it('keeps the form open when a refresh fails, and closes the outputs', async () => {
     const error = new Error('boom');
     const errors = captureUnhandledRxErrors();
     const lookups: Subject<Module>[] = [];
@@ -420,12 +420,14 @@ describe('DesignModuleComponent', () => {
     expect(variablesEditor()).toBeDefined();
 
     fixture.componentInstance.toggleOutputs();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showOutputs).toBe(true);
     lookups[1].error(error);
     await flush();
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.directive(ModuleOutputsStub)),
-    ).not.toBeNull();
+    ).toBeNull();
     expect(errors).toEqual([error, error]);
   });
 
@@ -459,5 +461,30 @@ describe('DesignModuleComponent', () => {
     expect(lookups.map((x) => x.observed)).toEqual([false, true]);
     expect(loading.at(-1)).toBe(true);
     expect(variablesEditor()).toBeUndefined();
+  });
+
+  /**
+   * Verifies: closing the card cancels its lookup, so a late failure is not shown over the next screen.
+   * Interacts with: ModulesService.getModule (Subject stub).
+   * Data: View Module Outputs, unanswered.
+   */
+  it('cancels a pending lookup when the card closes', async () => {
+    const pending = new Subject<Module>();
+    const { fixture, user } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => pending,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'View Module Outputs' }),
+    );
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
   });
 });
