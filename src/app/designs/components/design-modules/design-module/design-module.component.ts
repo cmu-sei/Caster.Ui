@@ -11,7 +11,7 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { BehaviorSubject, forkJoin, Observable } from 'rxjs';
+import { BehaviorSubject, forkJoin, Observable, Subscription } from 'rxjs';
 import { finalize, take, tap } from 'rxjs/operators';
 import { DesignModuleQuery } from 'src/app/designs/state/design-modules/design-module.query';
 import { DesignModuleService } from 'src/app/designs/state/design-modules/design-module.service';
@@ -90,6 +90,9 @@ export class DesignModuleComponent implements OnInit, OnChanges {
     this.loadingSubject.next(val);
   }
 
+  /** The lookup behind the open panel. A newer one replaces it, as they share the loading flag. */
+  private lookup: Subscription;
+
   public variables$: Observable<Variable[]>;
 
   private outputsSubject = new BehaviorSubject<ModuleOutput[]>([]);
@@ -145,6 +148,7 @@ export class DesignModuleComponent implements OnInit, OnChanges {
   }
 
   edit() {
+    this.lookup?.unsubscribe();
     this.showOutputs = false;
     this.isEditing = !this.isEditing;
 
@@ -158,7 +162,7 @@ export class DesignModuleComponent implements OnInit, OnChanges {
         this.loading = true;
       }
 
-      forkJoin({
+      this.lookup = forkJoin({
         designModule: this.designModuleService.load(designModule.id),
         module: this.moduleService.loadModuleById(module.id, this.projectId()),
       })
@@ -178,15 +182,23 @@ export class DesignModuleComponent implements OnInit, OnChanges {
   }
 
   toggleOutputs() {
+    this.lookup?.unsubscribe();
     this.isEditing = false;
     this.showOutputs = !this.showOutputs;
 
     if (this.showOutputs) {
+      const firstLoad = !this.module().versions;
       this.loading = true;
-      this.moduleService
+      this.lookup = this.moduleService
         .loadModuleById(this.module().id, this.projectId())
         .pipe(
-          tap({ error: () => (this.showOutputs = false) }),
+          tap({
+            error: () => {
+              if (firstLoad) {
+                this.showOutputs = false;
+              }
+            },
+          }),
           finalize(() => (this.loading = false)),
         )
         .subscribe();

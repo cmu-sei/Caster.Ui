@@ -392,27 +392,72 @@ describe('DesignModuleComponent', () => {
   );
 
   /**
-   * Verifies: a failed background refresh reports its error and keeps the form open on the data it has.
-   * Interacts with: ModulesService.getModule (stub, failing), the variables stub.
-   * Data: a card with its values and versions loaded.
+   * Verifies: with its data loaded, the form shows while a refresh is pending, and a failed refresh reports its error and leaves the open panel as it is.
+   * Interacts with: ModulesService.getModule (Subject stub), the variables and outputs stubs.
+   * Data: a card with its values and versions loaded; Edit, then View Module Outputs.
    */
-  it('keeps the form open when a refresh fails', async () => {
+  it('keeps a panel open when a refresh fails', async () => {
     const error = new Error('boom');
     const errors = captureUnhandledRxErrors();
+    const lookups: Subject<Module>[] = [];
     const { fixture, user, variablesEditor } = await renderDesignModule(
       true,
       undefined,
       undefined,
       undefined,
       false,
-      () => throwError(() => error),
+      () => {
+        lookups.push(new Subject<Module>());
+        return lookups.at(-1);
+      },
     );
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(variablesEditor()).toBeDefined();
+    lookups[0].error(error);
     await flush();
     fixture.detectChanges();
-
-    expect(errors).toEqual([error]);
     expect(variablesEditor()).toBeDefined();
+
+    fixture.componentInstance.toggleOutputs();
+    lookups[1].error(error);
+    await flush();
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.query(By.directive(ModuleOutputsStub)),
+    ).not.toBeNull();
+    expect(errors).toEqual([error, error]);
+  });
+
+  /**
+   * Verifies: Edit replaces an Outputs lookup still in progress, so that one ending can't show the form before Edit's own lookup answers.
+   * Interacts with: ModulesService.getModule (Subject stub), the variables stub.
+   * Data: a module with no versions yet; View Module Outputs, then Edit, both unanswered.
+   */
+  it('drops a pending outputs lookup when Edit opens', async () => {
+    const lookups: Subject<Module>[] = [];
+    const { fixture, user, variablesEditor } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => {
+        lookups.push(new Subject<Module>());
+        return lookups.at(-1);
+      },
+      { ...module, versions: null },
+    );
+    const loading: boolean[] = [];
+    fixture.componentInstance.loading$.subscribe((x) => loading.push(x));
+
+    await user.click(
+      screen.getByRole('button', { name: 'View Module Outputs' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(lookups.map((x) => x.observed)).toEqual([false, true]);
+    expect(loading.at(-1)).toBe(true);
+    expect(variablesEditor()).toBeUndefined();
   });
 });
