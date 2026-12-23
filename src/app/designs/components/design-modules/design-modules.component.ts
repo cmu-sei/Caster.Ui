@@ -13,10 +13,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { BehaviorSubject, combineLatest, Observable, of } from 'rxjs';
-import { catchError, finalize, map, take } from 'rxjs/operators';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { catchError, finalize, take } from 'rxjs/operators';
 import { ModuleVariablesResult } from 'src/app/editor/component/module-variables/module-variables.models';
 import {
   DesignModule,
@@ -24,10 +23,7 @@ import {
   ProjectModuleAccess,
   Variable,
 } from 'src/app/generated/caster-api';
-import {
-  isOutsideAccess,
-  offeredModules,
-} from 'src/app/module-scopes/module-scope-rules';
+import { isOutsideAccess } from 'src/app/module-scopes/module-scope-rules';
 import { ModuleScopeService } from 'src/app/module-scopes/module-scope.service';
 import { ModuleQuery, ModuleService } from 'src/app/modules/state';
 import { DesignModuleQuery } from '../../state/design-modules/design-module.query';
@@ -85,14 +81,8 @@ export class DesignModulesComponent implements OnInit {
   private savingSubject = new BehaviorSubject(false);
   public saving$ = this.savingSubject.asObservable();
 
-  /** The ids of the Modules the project may use, once the API has listed them. */
-  private readonly offeredIds = signal<ReadonlySet<string> | null>(null);
-
-  /** The Modules Add Module offers. */
-  public modules$ = combineLatest([
-    this.moduleQuery.selectAll(),
-    toObservable(this.offeredIds),
-  ]).pipe(map(([modules, ids]) => offeredModules(modules, ids)));
+  /** The Modules Add Module offers: the ones the API lists for the project. */
+  readonly modules = signal<Module[]>([]);
 
   /** What the project may use, to mark the Design's Modules outside it. */
   readonly access = signal<ProjectModuleAccess | null>(null);
@@ -112,9 +102,7 @@ export class DesignModulesComponent implements OnInit {
   ngOnInit(): void {
     this.moduleService
       .loadForProject(this.projectId(), true)
-      .subscribe((modules) =>
-        this.offeredIds.set(new Set(modules.map((x) => x.id))),
-      );
+      .subscribe((modules) => this.modules.set(modules));
     // Only the marks depend on this, so without it the Design is shown unmarked.
     this.moduleScopeService
       .loadProjectAccess(this.projectId())

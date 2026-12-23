@@ -20,7 +20,7 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
 
 @if (showModuleList$ | async) {
   <cas-module-list
-    [modules]="modules$ | async"
+    [modules]="modules()"
     [isEditing]="true"
     (getModule)="getModuleFn($event.id)"
   />

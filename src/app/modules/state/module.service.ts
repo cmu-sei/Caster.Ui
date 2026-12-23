@@ -3,7 +3,7 @@
 
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
+import { finalize, map, tap } from 'rxjs/operators';
 import { ModuleUi } from '.';
 import {
   CreateModuleRepositoryCommand,
@@ -54,9 +54,9 @@ export class ModuleService {
   }
 
   /**
-   * Loads the Modules a project may use (see Module Scopes) and returns them. The
-   * store keeps every Module any page has loaded, so the answer, not the store,
-   * says which Modules to offer; see offeredModules.
+   * Loads the Modules a project may use (see Module Scopes) and returns them by
+   * name. The store keeps every Module any page has loaded, so offer what this
+   * returns, not what the store holds.
    */
   loadForProject(
     projectId: string,
@@ -67,6 +67,13 @@ export class ModuleService {
       .getAllModules(false, includeVersionsCount, false, undefined, projectId)
       .pipe(
         tap((modules: Module[]) => this.upsertMany(modules, false)),
+        map((modules) =>
+          [...modules].sort((a, b) =>
+            (a.name ?? '').localeCompare(b.name ?? '', undefined, {
+              sensitivity: 'base',
+            }),
+          ),
+        ),
         finalize(() => this.moduleStore.setLoading(false)),
       );
   }

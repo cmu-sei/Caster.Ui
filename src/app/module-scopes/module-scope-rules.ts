@@ -1,23 +1,7 @@
 // Copyright 2026 Carnegie Mellon University. All Rights Reserved.
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
-import {
-  Module,
-  ModuleScope,
-  ProjectModuleAccess,
-} from '../generated/caster-api';
-
-/**
- * The Modules to offer a project: those in the store that the API listed for it. The store
- * keeps every Module any page loaded, and those a Design already uses, so it alone can't say
- * what is on offer. None until the project's list has loaded.
- */
-export function offeredModules(
-  stored: readonly Module[],
-  offeredIds: ReadonlySet<string> | null,
-): Module[] {
-  return offeredIds ? stored.filter((x) => offeredIds.has(x.id)) : [];
-}
+import { ModuleScope, ProjectModuleAccess } from '../generated/caster-api';
 
 /**
  * Whether a Module is outside what a project may use: its Path is not one of the project's

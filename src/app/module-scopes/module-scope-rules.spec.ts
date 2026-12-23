@@ -13,7 +13,6 @@ import {
   isOutsideAccess,
   managedScopeOf,
   normalizeScopePath,
-  offeredModules,
   owningSource,
   sourceAccess,
 } from './module-scope-rules';
@@ -333,18 +332,6 @@ describe('scopes that allow a source through a parent path', () => {
 });
 
 describe('what a project may use', () => {
-  /**
-   * Verifies: only the stored Modules the API listed are offered, and none before it answered.
-   * Interacts with: offeredModules (pure).
-   * Data: stored a and b; b listed.
-   */
-  it('offers the stored modules the API listed', () => {
-    const stored = [{ id: 'a' }, { id: 'b' }];
-
-    expect(offeredModules(stored, new Set(['b', 'c']))).toEqual([{ id: 'b' }]);
-    expect(offeredModules(stored, null)).toEqual([]);
-  });
-
   /**
    * Verifies: a Module is outside unless its Path is, or is below, a path or shared source, by whole segments and exact case, as the API matches.
    * Interacts with: isOutsideAccess (pure).

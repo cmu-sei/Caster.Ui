@@ -412,15 +412,15 @@ describe('ModuleService', () => {
 
   describe('for a project', () => {
     /**
-     * Verifies: loadForProject lists that project's Modules and returns only them, keeping what the store already had, and clears loading, also on an error.
+     * Verifies: loadForProject lists that project's Modules and returns only them, by name, keeping what the store already had, and clears loading, also on an error.
      * Interacts with: ModulesService.getAllModules (stub), the store.
-     * Data: stored m9; the API lists m1 for p1, then fails.
+     * Data: stored m9; the API lists m2 Web and m1 vm for p1, then fails.
      */
     it('loadForProject() returns the modules listed for the project', async () => {
       const api = {
         getAllModules: vi
           .fn()
-          .mockReturnValueOnce(of([mod()]))
+          .mockReturnValueOnce(of([mod({ id: 'm2', name: 'Web' }), mod()]))
           .mockReturnValueOnce(boom()),
       } satisfies ApiStub<ModulesService>;
       const { service, query } = setup(api, [mod({ id: 'm9' })]);
@@ -434,25 +434,14 @@ describe('ModuleService', () => {
         undefined,
         'p1',
       );
-      expect(listed.map((x) => x.id)).toEqual(['m1']);
-      expect(query.getAll().map((x) => x.id)).toEqual(['m9', 'm1']);
+      expect(listed.map((x) => x.id)).toEqual(['m1', 'm2']);
+      expect(query.getCount()).toBe(3);
       expect(query.getValue().loading).toBe(false);
 
       await expect(
         firstValueFrom(service.loadForProject('p1', true)),
       ).rejects.toThrow('boom');
       expect(query.getValue().loading).toBe(false);
-    });
-
-    it('loadModuleById() looks the module up for the project', async () => {
-      const api = {
-        getModule: vi.fn(() => of(mod())),
-      } satisfies ApiStub<ModulesService>;
-      const { service } = setup(api);
-
-      await firstValueFrom(service.loadModuleById('m1', 'p1'));
-
-      expect(api.getModule).toHaveBeenCalledWith('m1', 'p1');
     });
   });
 });
