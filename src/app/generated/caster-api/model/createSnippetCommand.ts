@@ -30,5 +30,9 @@ export interface CreateSnippetCommand {
      * Variables of the Module.
      */
     variableValues?: Array<VariableValue> | null;
+    /**
+     * The project the snippet is made for. The Module must be one the project may use (its Module Scopes and its project group\'s), and the caller needs ViewProject on it (or ViewProjects) instead of ViewModules. Without it, the snippet is made for a holder of ViewModules for any Module.
+     */
+    projectId?: string | null;
 }
 

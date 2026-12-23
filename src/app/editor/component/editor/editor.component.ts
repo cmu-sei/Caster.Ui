@@ -14,12 +14,13 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Theme } from '@cmusei/crucible-common';
-import { firstValueFrom, Observable, Subject } from 'rxjs';
+import { firstValueFrom, Observable, Subject, Subscription } from 'rxjs';
 import { filter, switchMap, take, takeUntil, tap } from 'rxjs/operators';
 import {
   FileVersionQuery,
@@ -43,7 +44,7 @@ import {
 import { CurrentUserQuery } from 'src/app/users/state';
 import { MenuPasteWatch, watchMenuPaste } from '../../editor-menu-paste';
 import { FileQuery, FileService, isSameContent } from '../../../files/state';
-import { ModuleQuery, ModuleService } from '../../../modules/state';
+import { ModuleService } from '../../../modules/state';
 import { ComnSettingsService } from '@cmusei/crucible-common';
 import {
   MatSidenavContainer,
@@ -100,7 +101,6 @@ const SIDEBAR_MIN_WIDTH = 300;
 })
 export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private moduleService = inject(ModuleService);
-  private moduleQuery = inject(ModuleQuery);
   private fileQuery = inject(FileQuery);
   private fileService = inject(FileService);
   private dialog = inject(MatDialog);
@@ -119,6 +119,8 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private snackBar = inject(MatSnackBar);
 
   readonly fileId = input<string>(undefined);
+  /** The project of the file, for the Modules it may use. */
+  readonly projectId = input<string>(undefined);
   readonly modules = input<Module[]>(undefined);
   @Input() sidebarOpen: boolean;
   @Input() sidebarView: string;
@@ -145,7 +147,9 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
     readOnly: true,
     scrollBeyondLastLine: false,
   };
-  public selectedModule$: Observable<Module>;
+  /** The module picked in the sidebar, once its lookup for the project succeeded. */
+  readonly selectedModule = signal<Module>(undefined);
+  private moduleLookup: Subscription;
   public filename = '';
   public currentUserId: string;
   public isEditing = false;
@@ -453,8 +457,9 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   insertModuleFn(event) {
+    // With the project, the API needs ViewProject on it instead of ViewModules.
     this.moduleService
-      .createVersionSnippet(event)
+      .createVersionSnippet({ ...event, projectId: this.projectId() })
       .pipe(take(1))
       .subscribe((snippet) => {
         this.code = this.code + '\n' + snippet + '\n';
@@ -463,8 +468,13 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getModuleFn(event) {
-    this.moduleService.loadModuleById(event.id).pipe(take(1)).subscribe();
-    this.selectedModule$ = this.moduleQuery.selectByModuleId(event.id);
+    // Not from the store: it may hold a module this project may no longer use.
+    this.moduleLookup?.unsubscribe();
+    this.selectedModule.set(undefined);
+    this.moduleLookup = this.moduleService
+      .loadModuleById(event.id, this.projectId())
+      .pipe(take(1))
+      .subscribe((module) => this.selectedModule.set(module));
   }
 
   getVersionFn(event) {
@@ -607,6 +617,7 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.moduleLookup?.unsubscribe();
     this.unsubscribe$.next(null);
     this.unsubscribe$.complete();
 

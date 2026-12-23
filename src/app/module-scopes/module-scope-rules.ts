@@ -1,7 +1,24 @@
 // Copyright 2026 Carnegie Mellon University. All Rights Reserved.
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
-import { ModuleScope } from '../generated/caster-api';
+import { ModuleScope, ProjectModuleAccess } from '../generated/caster-api';
+
+/**
+ * Whether a Module is outside what a project may use: its Path is not one of the project's
+ * paths or shared sources, nor below one (cmu allows cmu/lab, not cmu2), with the exact case,
+ * as the API matches them. False while the access or the Module's Path is not known.
+ */
+export function isOutsideAccess(
+  modulePath: string | null | undefined,
+  access: ProjectModuleAccess | null,
+): boolean {
+  if (!access?.restricted || !modulePath) {
+    return false;
+  }
+  return ![...(access.paths ?? []), ...(access.sharedSources ?? [])].some(
+    (x) => modulePath === x || modulePath.startsWith(x + '/'),
+  );
+}
 
 /**
  * The paths of a Module Scope are module sources' names (cmu), which is all the UI makes. The

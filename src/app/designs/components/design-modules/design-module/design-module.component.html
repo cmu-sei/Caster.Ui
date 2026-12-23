@@ -19,6 +19,15 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
         Placeholders: {{ designModule().placeholders.join(', ') }}
       </mat-card-subtitle>
     }
+    @if (outsideAccess()) {
+      <mat-card-subtitle
+        class="outside-access"
+        matTooltip="This module is outside the project's Module Scopes. It keeps working in this Design, but Add Module doesn't offer it."
+      >
+        <mat-icon class="mdi-18px" fontIcon="mdi-alert-outline" />
+        Outside the project's Module Scopes
+      </mat-card-subtitle>
+    }
   </mat-card-header>
 
   <mat-card-actions

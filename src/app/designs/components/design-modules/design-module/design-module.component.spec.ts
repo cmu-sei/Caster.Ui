@@ -6,7 +6,7 @@ import { Component, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -77,6 +77,9 @@ async function renderDesignModule(
   saveValues: () => Subject<DesignModule> = () => new Subject<DesignModule>(),
   saveEdit: () => Subject<DesignModule> = () => new Subject<DesignModule>(),
   shown: DesignModule = designModule,
+  outsideAccess = false,
+  getModule: () => Observable<Module> = () => of(structuredClone(module)),
+  shownModule: Module = module,
 ) {
   const designModulesApi = {
     getDesignModule: vi.fn((_id: string) =>
@@ -91,7 +94,7 @@ async function renderDesignModule(
     ),
   } satisfies ApiStub<DesignsModulesService>;
   const modulesApi = {
-    getModule: vi.fn((_id: string) => of<Module>(structuredClone(module))),
+    getModule: vi.fn(getModule),
   } satisfies ApiStub<ModulesService>;
   const { dialogRef } = dialogRefStub<unknown, boolean>(false);
   const confirm = vi.fn(() => dialogRef);
@@ -109,7 +112,13 @@ async function renderDesignModule(
         useValue: { confirm } satisfies Pick<CrucibleDialogService, 'confirm'>,
       },
     ],
-    inputs: { designModule: shown, module, canEdit },
+    inputs: {
+      designModule: shown,
+      module: shownModule,
+      projectId: 'p1',
+      outsideAccess,
+      canEdit,
+    },
   });
   const variablesEditor = (): ModuleVariablesStub | undefined =>
     view.fixture.debugElement.query(By.directive(ModuleVariablesStub))
@@ -117,6 +126,7 @@ async function renderDesignModule(
   return {
     ...view,
     designModulesApi,
+    modulesApi,
     variablesEditor,
     confirm,
     user: userEvent.setup(),
@@ -302,5 +312,179 @@ describe('DesignModuleComponent', () => {
       message: 'Are you sure that you want to delete web?',
       confirmText: 'Delete',
     });
+  });
+
+  /**
+   * Verifies: Edit and View Module Outputs look the Module up for the Design's project.
+   * Interacts with: ModulesService.getModule (stub), real ModuleService.
+   * Data: design module web on mod1 in project p1.
+   */
+  it.each(['Edit', 'View Module Outputs'])(
+    '%s looks the module up for the project',
+    async (name) => {
+      const { modulesApi, user } = await renderDesignModule(true);
+
+      await user.click(screen.getByRole('button', { name }));
+
+      expect(modulesApi.getModule).toHaveBeenCalledExactlyOnceWith(
+        'mod1',
+        'p1',
+      );
+    },
+  );
+
+  /**
+   * Verifies: a Module outside the project's Module Scopes says so and can still be edited; one inside says nothing.
+   * Interacts with: the outsideAccess input.
+   * Data: design module web, outside then inside.
+   */
+  it('marks a module outside the project scopes', async () => {
+    await renderDesignModule(true, undefined, undefined, undefined, true);
+
+    expect(
+      screen.getByText("Outside the project's Module Scopes"),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  });
+
+  it('does not mark a module inside the project scopes', async () => {
+    await renderDesignModule(true);
+
+    expect(
+      screen.queryByText("Outside the project's Module Scopes"),
+    ).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a failed first lookup reports its error, stops loading and closes the panel, which has nothing to show; the form would throw without versions.
+   * Interacts with: ModulesService.getModule (stub, failing), loading$, the variables and outputs stubs.
+   * Data: a card as a Design first lists it, its module with no versions; Edit, then View Module Outputs.
+   */
+  it.each(['Edit', 'View Module Outputs'])(
+    '%s closes again when the first lookup fails',
+    async (name) => {
+      const error = new Error('boom');
+      const errors = captureUnhandledRxErrors();
+      const { fixture, user, variablesEditor } = await renderDesignModule(
+        true,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        () => throwError(() => error),
+        { ...module, versions: null },
+      );
+      const loading: boolean[] = [];
+      fixture.componentInstance.loading$.subscribe((x) => loading.push(x));
+
+      await user.click(screen.getByRole('button', { name }));
+      await flush();
+      fixture.detectChanges();
+
+      expect(errors).toEqual([error]);
+      expect(loading).toEqual([false, true, false]);
+      expect(variablesEditor()).toBeUndefined();
+      expect(
+        fixture.debugElement.query(By.directive(ModuleOutputsStub)),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+    },
+  );
+
+  /**
+   * Verifies: with its data loaded, the form shows while a refresh is pending, and a failed refresh reports its error and keeps the form; a failed Outputs lookup closes the panel, as the outputs already here may be another version's.
+   * Interacts with: ModulesService.getModule (Subject stub), the variables and outputs stubs.
+   * Data: a card with its values and versions loaded; Edit, then View Module Outputs.
+   */
+  it('keeps the form open when a refresh fails, and closes the outputs', async () => {
+    const error = new Error('boom');
+    const errors = captureUnhandledRxErrors();
+    const lookups: Subject<Module>[] = [];
+    const { fixture, user, variablesEditor } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => {
+        lookups.push(new Subject<Module>());
+        return lookups.at(-1);
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(variablesEditor()).toBeDefined();
+    lookups[0].error(error);
+    await flush();
+    fixture.detectChanges();
+    expect(variablesEditor()).toBeDefined();
+
+    fixture.componentInstance.toggleOutputs();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showOutputs).toBe(true);
+    lookups[1].error(error);
+    await flush();
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.query(By.directive(ModuleOutputsStub)),
+    ).toBeNull();
+    expect(errors).toEqual([error, error]);
+  });
+
+  /**
+   * Verifies: Edit replaces an Outputs lookup still in progress, so that one ending can't show the form before Edit's own lookup answers.
+   * Interacts with: ModulesService.getModule (Subject stub), the variables stub.
+   * Data: a module with no versions yet; View Module Outputs, then Edit, both unanswered.
+   */
+  it('drops a pending outputs lookup when Edit opens', async () => {
+    const lookups: Subject<Module>[] = [];
+    const { fixture, user, variablesEditor } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => {
+        lookups.push(new Subject<Module>());
+        return lookups.at(-1);
+      },
+      { ...module, versions: null },
+    );
+    const loading: boolean[] = [];
+    fixture.componentInstance.loading$.subscribe((x) => loading.push(x));
+
+    await user.click(
+      screen.getByRole('button', { name: 'View Module Outputs' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(lookups.map((x) => x.observed)).toEqual([false, true]);
+    expect(loading.at(-1)).toBe(true);
+    expect(variablesEditor()).toBeUndefined();
+  });
+
+  /**
+   * Verifies: closing the card cancels its lookup, so a late failure is not shown over the next screen.
+   * Interacts with: ModulesService.getModule (Subject stub).
+   * Data: View Module Outputs, unanswered.
+   */
+  it('cancels a pending lookup when the card closes', async () => {
+    const pending = new Subject<Module>();
+    const { fixture, user } = await renderDesignModule(
+      true,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      () => pending,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'View Module Outputs' }),
+    );
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
   });
 });

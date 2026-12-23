@@ -8,9 +8,10 @@ import {
   CreateModuleScopeCommand,
   ModuleScope,
   ModuleScopesService,
+  ProjectModuleAccess,
 } from '../generated/caster-api';
 
-/** Module Scopes: the admin view of every scope (ViewModules or ManageModules). */
+/** Module Scopes: the admin view of every scope (ViewModules or ManageModules), and one project's access. */
 @Injectable({
   providedIn: 'root',
 })
@@ -29,6 +30,11 @@ export class ModuleScopeService {
     return this.api
       .getModuleScopes()
       .pipe(tap((x) => this.scopesSubject.next(sortByName(x))));
+  }
+
+  /** Which Modules a project may use, for anyone who can view the project. */
+  loadProjectAccess(projectId: string): Observable<ProjectModuleAccess> {
+    return this.api.getProjectModuleScopes(projectId);
   }
 
   create(command: CreateModuleScopeCommand) {

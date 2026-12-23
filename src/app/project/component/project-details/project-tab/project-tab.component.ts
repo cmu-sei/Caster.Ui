@@ -12,6 +12,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import {
   Breadcrumb,
@@ -47,7 +48,7 @@ import {
   tap,
   withLatestFrom,
 } from 'rxjs/operators';
-import { ModuleQuery, ModuleService } from 'src/app/modules/state';
+import { ModuleService } from 'src/app/modules/state';
 import { CrucibleDialogService } from '@cmusei/crucible-common';
 import { CanComponentDeactivate } from 'src/app/sei-cwd-common/cwd-route-guards/can-deactivate.guard';
 import { CurrentUserQuery } from 'src/app/users/state';
@@ -91,7 +92,6 @@ export class ProjectTabComponent
   private projectService = inject(ProjectService);
   private projectQuery = inject(ProjectQuery);
   private moduleService = inject(ModuleService);
-  private moduleQuery = inject(ModuleQuery);
   private directoryQuery = inject(DirectoryQuery);
   private workspaceQuery = inject(WorkspaceQuery);
   private fileQuery = inject(FileQuery);
@@ -113,7 +113,8 @@ export class ProjectTabComponent
   public tabType = ProjectObjectType;
   // public selectedTab: Tab;
   public selectedTab$: Subscription;
-  public modules$: Observable<Module[]>;
+  /** The Modules the file editor offers: the ones the API lists for the project. */
+  readonly modules = signal<Module[]>([]);
   public showTabs: boolean;
   public projectObjectNames = new Map<string, string>();
   private tabSubscriptions = new Map<string, Subscription>();
@@ -138,8 +139,10 @@ export class ProjectTabComponent
     this.canManage$ = this.permissionService.canManageProject(
       this.project().id,
     );
-    this.moduleService.load(false, false).pipe(take(1)).subscribe();
-    this.modules$ = this.moduleQuery.selectAll();
+    this.moduleService
+      .loadForProject(this.project().id, true)
+      .pipe(take(1))
+      .subscribe((modules) => this.modules.set(modules));
     this.sidebarOpen$ = this.projectQuery.getRightSidebarOpen$(
       this.project().id,
     );

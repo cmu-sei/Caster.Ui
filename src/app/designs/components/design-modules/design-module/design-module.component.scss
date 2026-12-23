@@ -7,7 +7,8 @@ Copyright 2021 Carnegie Mellon University. All Rights Reserved.
   background-color: darkred;
 }
 
-.placeholders {
+.placeholders,
+.outside-access {
   display: flex;
   align-items: center;
   gap: 4px;

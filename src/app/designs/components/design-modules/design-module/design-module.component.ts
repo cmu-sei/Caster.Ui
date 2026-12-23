@@ -8,11 +8,12 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   OnChanges,
+  OnDestroy,
   inject,
   input,
 } from '@angular/core';
-import { BehaviorSubject, forkJoin, Observable } from 'rxjs';
-import { finalize, take } from 'rxjs/operators';
+import { BehaviorSubject, forkJoin, Observable, Subscription } from 'rxjs';
+import { finalize, take, tap } from 'rxjs/operators';
 import { DesignModuleQuery } from 'src/app/designs/state/design-modules/design-module.query';
 import { DesignModuleService } from 'src/app/designs/state/design-modules/design-module.service';
 import { VariablesQuery } from 'src/app/designs/state/variables/variables.query';
@@ -61,7 +62,7 @@ import { ModuleOutputsComponent } from '../../module-outputs/module-outputs.comp
     AsyncPipe,
   ],
 })
-export class DesignModuleComponent implements OnInit, OnChanges {
+export class DesignModuleComponent implements OnInit, OnChanges, OnDestroy {
   private confirmationService = inject(CrucibleDialogService);
   private designModuleService = inject(DesignModuleService);
   private moduleService = inject(ModuleService);
@@ -71,6 +72,12 @@ export class DesignModuleComponent implements OnInit, OnChanges {
   public readonly designModule = input<DesignModule>(undefined);
 
   public readonly module = input<Module>(undefined);
+
+  /** The project of the Design, which its Module is looked up for. */
+  readonly projectId = input<string>(undefined);
+
+  /** The Module is outside what the project may use: the Design keeps working with it. */
+  readonly outsideAccess = input<boolean>(false);
 
   readonly canEdit = input<boolean>(undefined);
 
@@ -83,6 +90,9 @@ export class DesignModuleComponent implements OnInit, OnChanges {
   private set loading(val: boolean) {
     this.loadingSubject.next(val);
   }
+
+  /** The lookup behind the open panel. A newer one replaces it, as they share the loading flag. */
+  private lookup: Subscription;
 
   public variables$: Observable<Variable[]>;
 
@@ -122,6 +132,10 @@ export class DesignModuleComponent implements OnInit, OnChanges {
     }
   }
 
+  ngOnDestroy() {
+    this.lookup?.unsubscribe();
+  }
+
   delete() {
     this.confirmationService
       .confirm({
@@ -139,6 +153,7 @@ export class DesignModuleComponent implements OnInit, OnChanges {
   }
 
   edit() {
+    this.lookup?.unsubscribe();
     this.showOutputs = false;
     this.isEditing = !this.isEditing;
 
@@ -147,28 +162,47 @@ export class DesignModuleComponent implements OnInit, OnChanges {
       // in case signalR missed an update
       const designModule = this.designModule();
       const module = this.module();
-      if (!designModule.values || !module.versions) {
+      const firstLoad = !designModule.values || !module.versions;
+      if (firstLoad) {
         this.loading = true;
       }
 
-      forkJoin({
+      this.lookup = forkJoin({
         designModule: this.designModuleService.load(designModule.id),
-        module: this.moduleService.loadModuleById(module.id),
-      }).subscribe(() => {
-        this.loading = false;
-      });
+        module: this.moduleService.loadModuleById(module.id, this.projectId()),
+      })
+        .pipe(
+          tap({
+            error: () => {
+              // the form can't be shown without what failed to load
+              if (firstLoad) {
+                this.isEditing = false;
+              }
+            },
+          }),
+          finalize(() => (this.loading = false)),
+        )
+        .subscribe();
     }
   }
 
   toggleOutputs() {
+    this.lookup?.unsubscribe();
     this.isEditing = false;
     this.showOutputs = !this.showOutputs;
 
     if (this.showOutputs) {
       this.loading = true;
-      this.moduleService.loadModuleById(this.module().id).subscribe(() => {
-        this.loading = false;
-      });
+      this.lookup = this.moduleService
+        .loadModuleById(this.module().id, this.projectId())
+        .pipe(
+          tap({
+            // the outputs already here may be another version's
+            error: () => (this.showOutputs = false),
+          }),
+          finalize(() => (this.loading = false)),
+        )
+        .subscribe();
     }
   }
 

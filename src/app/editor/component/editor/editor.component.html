@@ -39,7 +39,7 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                 @if (filename.endsWith('.tf')) {
                   <cas-module-list
                     [modules]="modules()"
-                    [selectedModule]="selectedModule$ | async"
+                    [selectedModule]="selectedModule()"
                     [isEditing]="isEditing"
                     (getModule)="getModuleFn($event)"
                     (insertModule)="insertModuleFn($event)"

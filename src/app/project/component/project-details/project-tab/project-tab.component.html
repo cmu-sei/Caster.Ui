@@ -31,7 +31,8 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                 <div class="h-100">
                   <cas-editor
                     [fileId]="tab.id"
-                    [modules]="modules$ | async"
+                    [projectId]="project().id"
+                    [modules]="modules()"
                     [sidebarOpen]="sidebarOpen$ | async"
                     [sidebarView]="sidebarView$ | async"
                     [sidenavWidth]="sidebarWidth$ | async"
@@ -53,7 +54,11 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
                 />
               }
               @if (tab.type === tabType.DESIGN) {
-                <cas-design [designId]="tab.id" [canEdit]="canEdit$ | async" />
+                <cas-design
+                  [designId]="tab.id"
+                  [projectId]="project().id"
+                  [canEdit]="canEdit$ | async"
+                />
               }
             }
           </ng-template>

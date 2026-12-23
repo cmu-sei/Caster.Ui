@@ -10,13 +10,21 @@ import {
   TemplateRef,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { finalize, take } from 'rxjs/operators';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { catchError, finalize, take } from 'rxjs/operators';
 import { ModuleVariablesResult } from 'src/app/editor/component/module-variables/module-variables.models';
-import { DesignModule, Module, Variable } from 'src/app/generated/caster-api';
+import {
+  DesignModule,
+  Module,
+  ProjectModuleAccess,
+  Variable,
+} from 'src/app/generated/caster-api';
+import { isOutsideAccess } from 'src/app/module-scopes/module-scope-rules';
+import { ModuleScopeService } from 'src/app/module-scopes/module-scope.service';
 import { ModuleQuery, ModuleService } from 'src/app/modules/state';
 import { DesignModuleQuery } from '../../state/design-modules/design-module.query';
 import { DesignModuleService } from '../../state/design-modules/design-module.service';
@@ -43,6 +51,7 @@ import { AsyncPipe } from '@angular/common';
 })
 export class DesignModulesComponent implements OnInit {
   private moduleService = inject(ModuleService);
+  private moduleScopeService = inject(ModuleScopeService);
   moduleQuery = inject(ModuleQuery);
   private designModulesService = inject(DesignModuleService);
   private designModuleQuery = inject(DesignModuleQuery);
@@ -50,6 +59,9 @@ export class DesignModulesComponent implements OnInit {
   private dialog = inject(MatDialog);
 
   readonly designId = input<string>(undefined);
+
+  /** The project of the Design, for the Modules it may use. */
+  readonly projectId = input<string>(undefined);
 
   readonly canEdit = input<boolean>(undefined);
 
@@ -69,7 +81,13 @@ export class DesignModulesComponent implements OnInit {
   private savingSubject = new BehaviorSubject(false);
   public saving$ = this.savingSubject.asObservable();
 
-  public modules$ = this.moduleQuery.selectAll();
+  /** The Modules Add Module offers: the ones the API lists for the project. */
+  readonly modules = signal<Module[]>([]);
+
+  /** What the project may use, to mark the Design's Modules outside it. */
+  readonly access = signal<ProjectModuleAccess | null>(null);
+  readonly isOutsideAccess = isOutsideAccess;
+
   public designModules$: Observable<DesignModule[]>;
   public variables$: Observable<Variable[]>;
   public outputs$: Observable<any[]>;
@@ -82,8 +100,18 @@ export class DesignModulesComponent implements OnInit {
   readonly addDialogTemplate = viewChild<TemplateRef<unknown>>('addDialog');
 
   ngOnInit(): void {
-    this.moduleService.load(false, true).subscribe();
-    this.moduleService.loadByDesignId(this.designId(), true, true).subscribe();
+    this.moduleService
+      .loadForProject(this.projectId(), true)
+      .subscribe((modules) => this.modules.set(modules));
+    // Only the marks depend on this, so without it the Design is shown unmarked.
+    this.moduleScopeService
+      .loadProjectAccess(this.projectId())
+      .pipe(catchError(() => of(null)))
+      .subscribe((access) => this.access.set(access));
+    // The API's lists never hold versions: asking would replace loaded ones with none.
+    this.moduleService
+      .loadByDesignId(this.designId(), false, true, this.projectId())
+      .subscribe();
 
     this.designModules$ = this.designModuleQuery.getByDesignId(this.designId());
     this.designModulesService.loadByDesignId(this.designId()).subscribe();
@@ -102,7 +130,7 @@ export class DesignModulesComponent implements OnInit {
   // and its required values rather than as an empty module that can't be planned.
   getModuleFn(moduleId: string) {
     this.moduleService
-      .loadModuleById(moduleId)
+      .loadModuleById(moduleId, this.projectId())
       .pipe(take(1))
       .subscribe((module) => {
         if (!module.versions?.length) {

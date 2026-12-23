@@ -3,7 +3,7 @@
 
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
+import { finalize, map, tap } from 'rxjs/operators';
 import { ModuleUi } from '.';
 import {
   CreateModuleRepositoryCommand,
@@ -53,21 +53,56 @@ export class ModuleService {
       );
   }
 
-  loadByDesignId(
-    designId: string,
-    includeVersions: boolean,
+  /**
+   * Loads the Modules a project may use (see Module Scopes) and returns them by
+   * name. The store keeps every Module any page has loaded, so offer what this
+   * returns, not what the store holds.
+   */
+  loadForProject(
+    projectId: string,
     includeVersionsCount: boolean,
   ): Observable<Module[]> {
     this.moduleStore.setLoading(true);
     return this.modulesService
-      .getAllModules(includeVersions, includeVersionsCount, false, designId)
+      .getAllModules(false, includeVersionsCount, false, undefined, projectId)
+      .pipe(
+        tap((modules: Module[]) => this.upsertMany(modules, false)),
+        map((modules) =>
+          [...modules].sort((a, b) =>
+            (a.name ?? '').localeCompare(b.name ?? '', undefined, {
+              sensitivity: 'base',
+            }),
+          ),
+        ),
+        finalize(() => this.moduleStore.setLoading(false)),
+      );
+  }
+
+  /**
+   * Loads the Modules a Design uses, whatever the project's scopes. The project is
+   * what the API checks access to; without it, listing needs a project membership
+   * or ViewModules.
+   */
+  loadByDesignId(
+    designId: string,
+    includeVersions: boolean,
+    includeVersionsCount: boolean,
+    projectId?: string,
+  ): Observable<Module[]> {
+    this.moduleStore.setLoading(true);
+    return this.modulesService
+      .getAllModules(
+        includeVersions,
+        includeVersionsCount,
+        false,
+        designId,
+        projectId,
+      )
       .pipe(
         tap((modules: Module[]) => {
           this.upsertMany(modules, includeVersions);
         }),
-        tap(() => {
-          this.moduleStore.setLoading(false);
-        }),
+        finalize(() => this.moduleStore.setLoading(false)),
       );
   }
 
@@ -91,16 +126,15 @@ export class ModuleService {
     this.moduleStore.upsertMany(objs);
   }
 
-  loadModuleById(id: string): Observable<Module> {
+  /** With a project, the lookup follows what that project may use (see Module Scopes). */
+  loadModuleById(id: string, projectId?: string): Observable<Module> {
     this.moduleStore.setLoading(true);
-    return this.modulesService.getModule(id).pipe(
+    return this.modulesService.getModule(id, projectId).pipe(
       tap((_module: Module) => {
         this.moduleStore.upsert(_module.id, { ..._module });
         this.setSaved(_module.id, true);
       }),
-      tap(() => {
-        this.moduleStore.setLoading(false);
-      }),
+      finalize(() => this.moduleStore.setLoading(false)),
     );
   }
 
