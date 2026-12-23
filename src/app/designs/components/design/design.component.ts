@@ -47,6 +47,9 @@ export class DesignComponent implements OnInit, OnDestroy {
 
   readonly designId = input<string>(undefined);
 
+  /** The project of the Design, for the Modules it may use. */
+  readonly projectId = input<string>(undefined);
+
   readonly canEdit = input<boolean>(undefined);
 
   design$: Observable<Design>;

@@ -119,6 +119,8 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   private snackBar = inject(MatSnackBar);
 
   readonly fileId = input<string>(undefined);
+  /** The project of the file, for the Modules it may use. */
+  readonly projectId = input<string>(undefined);
   readonly modules = input<Module[]>(undefined);
   @Input() sidebarOpen: boolean;
   @Input() sidebarView: string;
@@ -453,8 +455,9 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   insertModuleFn(event) {
+    // With the project, the API needs ViewProject on it instead of ViewModules.
     this.moduleService
-      .createVersionSnippet(event)
+      .createVersionSnippet({ ...event, projectId: this.projectId() })
       .pipe(take(1))
       .subscribe((snippet) => {
         this.code = this.code + '\n' + snippet + '\n';
@@ -463,7 +466,10 @@ export class EditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getModuleFn(event) {
-    this.moduleService.loadModuleById(event.id).pipe(take(1)).subscribe();
+    this.moduleService
+      .loadModuleById(event.id, this.projectId())
+      .pipe(take(1))
+      .subscribe();
     this.selectedModule$ = this.moduleQuery.selectByModuleId(event.id);
   }
 

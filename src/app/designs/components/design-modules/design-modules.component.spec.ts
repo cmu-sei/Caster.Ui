@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { ModuleVariablesResult } from 'src/app/editor/component/module-variables/module-variables.models';
@@ -15,7 +15,9 @@ import {
   DesignModule,
   DesignsModulesService,
   Module,
+  ModuleScopesService,
   ModulesService,
+  ProjectModuleAccess,
   Variable,
 } from 'src/app/generated/caster-api';
 import { ApiStub } from 'src/app/test-utils/api-stub';
@@ -24,6 +26,7 @@ import {
   captureUnhandledRxErrors,
   flush,
 } from 'src/app/test-utils/unhandled-rx-errors';
+import { ModuleStore } from 'src/app/modules/state/module.store';
 import { VariablesStore } from '../../state/variables/variables.store';
 import { DesignModulesComponent } from './design-modules.component';
 import { DesignModuleComponent } from 'src/app/designs/components/design-modules/design-module/design-module.component';
@@ -44,6 +47,8 @@ class ModuleListStub {
 class DesignModuleStub {
   readonly designModule = input<DesignModule>(undefined);
   readonly module = input<Module>(undefined);
+  readonly projectId = input<string>(undefined);
+  readonly outsideAccess = input<boolean>(undefined);
   readonly canEdit = input<boolean>(undefined);
 }
 
@@ -79,6 +84,11 @@ interface Setup {
   stored?: DesignModule[];
   picked?: Module;
   create?: () => Observable<DesignModule>;
+  /** The Modules the Design already uses, as the API lists them by Design. */
+  used?: Module[];
+  /** Modules another page left in the store. */
+  inStore?: Module[];
+  access?: () => Observable<ProjectModuleAccess>;
 }
 
 async function renderDesignModules({
@@ -102,13 +112,25 @@ async function renderDesignModules({
       name: 'web_server',
       values: [],
     }),
+  used = [],
+  inStore = [],
+  access = () => of<ProjectModuleAccess>({ restricted: false }),
 }: Setup) {
   const modulesApi = {
-    getAllModules: vi.fn(() =>
-      of<Module[]>([{ id: 'mod1', name: 'web server', path: 'g/web' }]),
+    // The fourth argument is the Design the Modules are listed for.
+    getAllModules: vi.fn((...args: unknown[]) =>
+      of<Module[]>(
+        args[3]
+          ? structuredClone(used)
+          : [{ id: 'mod1', name: 'web server', path: 'g/web' }],
+      ),
     ),
     getModule: vi.fn((_id: string) => of<Module>(structuredClone(picked))),
   } satisfies ApiStub<ModulesService>;
+  const moduleScopesApi = {
+    getProjectModuleScopes:
+      vi.fn<(projectId: string) => Observable<ProjectModuleAccess>>(access),
+  } satisfies ApiStub<ModuleScopesService>;
   const designModulesApi = {
     getDesignModulesByDesign: vi.fn((_designId: string) =>
       of<DesignModule[]>(structuredClone(stored)),
@@ -124,10 +146,12 @@ async function renderDesignModules({
     imports: [MatButtonModule, MatDialogModule],
     providers: [
       { provide: ModulesService, useValue: modulesApi },
+      { provide: ModuleScopesService, useValue: moduleScopesApi },
       { provide: DesignsModulesService, useValue: designModulesApi },
     ],
-    inputs: { designId: 'd1', canEdit },
+    inputs: { designId: 'd1', projectId: 'p1', canEdit },
   });
+  TestBed.inject(ModuleStore).upsertMany(structuredClone(inStore));
   TestBed.inject(VariablesStore).set([
     { id: 'v1', designId: 'd1', name: 'region', terraform: 'var.region' },
     { id: 'v9', designId: 'd9', name: 'other', terraform: 'var.other' },
@@ -154,6 +178,7 @@ async function renderDesignModules({
   return {
     ...view,
     modulesApi,
+    moduleScopesApi,
     designModulesApi,
     designModules,
     moduleList,
@@ -195,7 +220,7 @@ describe('DesignModulesComponent', () => {
     expect(designModules().map((d) => d.canEdit())).toEqual([true]);
     await pickModule();
 
-    expect(modulesApi.getModule).toHaveBeenCalledWith('mod1');
+    expect(modulesApi.getModule).toHaveBeenCalledWith('mod1', 'p1');
     expect(designModulesApi.createDesignModule).not.toHaveBeenCalled();
     const dialog = addDialog();
     expect({
@@ -285,7 +310,7 @@ describe('DesignModulesComponent', () => {
 
     await pickModule();
 
-    expect(modulesApi.getModule).toHaveBeenCalledWith('mod1');
+    expect(modulesApi.getModule).toHaveBeenCalledWith('mod1', 'p1');
     expect(addDialog()).toBeUndefined();
     expect(moduleList()).toBeDefined();
     expect(designModulesApi.createDesignModule).not.toHaveBeenCalled();
@@ -370,5 +395,88 @@ describe('DesignModulesComponent', () => {
 
     expect(screen.getByRole('button', { name: 'Add Module' })).toBeDisabled();
     expect(designModules().map((d) => d.canEdit())).toEqual([false]);
+  });
+
+  /**
+   * Verifies: the Modules are listed for the Design's project, and Add Module offers only those: not a Module another page left in the store, nor one the Design already uses.
+   * Interacts with: ModulesService.getAllModules (stub), the real ModuleService and ModuleStore, the module list stub's modules input.
+   * Data: project p1 may use mod1; the store also holds mod9 (another page) and mod2 (used by the Design).
+   */
+  it('offers only the modules listed for the project', async () => {
+    const { fixture, modulesApi, moduleList, user } = await renderDesignModules(
+      {
+        canEdit: true,
+        used: [{ id: 'mod2', name: 'old', path: 'sei/old' }],
+        inStore: [{ id: 'mod9', name: 'other', path: 'sei/other' }],
+      },
+    );
+
+    expect(modulesApi.getAllModules).toHaveBeenCalledWith(
+      false,
+      true,
+      false,
+      undefined,
+      'p1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add Module' }));
+    await fixture.whenStable();
+
+    expect(TestBed.inject(ModuleStore).getValue().ids).toHaveLength(3);
+    expect(
+      moduleList()
+        ?.modules()
+        .map((x) => x.id),
+    ).toEqual(['mod1']);
+  });
+
+  /**
+   * Verifies: a Module the Design uses outside what the project may use is marked, one inside is not, and each gets the project for its own lookups.
+   * Interacts with: ModuleScopesService.getProjectModuleScopes (stub), the design module stubs' inputs.
+   * Data: project p1 limited to g; modules g/web and sei/old.
+   */
+  it('marks the modules outside what the project may use', async () => {
+    const { fixture, moduleScopesApi, designModules } =
+      await renderDesignModules({
+        canEdit: true,
+        used: [{ id: 'mod2', name: 'old', path: 'sei/old' }],
+        stored: [
+          { id: 'dm1', designId: 'd1', moduleId: 'mod1', name: 'web' },
+          { id: 'dm2', designId: 'd1', moduleId: 'mod2', name: 'old' },
+        ],
+        access: () =>
+          of({ restricted: true, paths: ['g'], sharedSources: ['stock'] }),
+      });
+    await fixture.whenStable();
+
+    expect(moduleScopesApi.getProjectModuleScopes).toHaveBeenCalledWith('p1');
+    expect(
+      designModules().map((d) => [
+        d.designModule().name,
+        d.outsideAccess(),
+        d.projectId(),
+      ]),
+    ).toEqual([
+      ['old', true, 'p1'],
+      ['web', false, 'p1'],
+    ]);
+  });
+
+  /**
+   * Verifies: when what the project may use can't be read, the Design is shown with no marks and no error.
+   * Interacts with: ModuleScopesService.getProjectModuleScopes (stub, failing).
+   * Data: module sei/old in the Design.
+   */
+  it('marks nothing when the project access cannot be read', async () => {
+    const errors = captureUnhandledRxErrors();
+    const { designModules } = await renderDesignModules({
+      canEdit: true,
+      used: [{ id: 'mod2', name: 'old', path: 'sei/old' }],
+      stored: [{ id: 'dm2', designId: 'd1', moduleId: 'mod2', name: 'old' }],
+      access: () => throwError(() => new Error('not found')),
+    });
+    await flush();
+
+    expect(designModules().map((d) => d.outsideAccess())).toEqual([false]);
+    expect(errors).toEqual([]);
   });
 });

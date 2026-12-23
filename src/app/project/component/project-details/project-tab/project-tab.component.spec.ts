@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { DesignStore } from 'src/app/designs/state/design.store';
 import { FileStore } from 'src/app/files/state/file.store';
+import { ModuleStore } from 'src/app/modules/state/module.store';
 import {
   FilesService,
   ModelFile,
@@ -52,6 +53,7 @@ import { WorkspaceContainerComponent } from 'src/app/workspace/components/worksp
 @Component({ selector: 'cas-editor', template: '' })
 class EditorStub {
   readonly fileId = input<string>(undefined);
+  readonly projectId = input<string>(undefined);
   readonly modules = input<Module[]>(undefined);
   readonly sidebarOpen = input<boolean>(undefined);
   readonly sidebarView = input<string>(undefined);
@@ -78,6 +80,7 @@ class WorkspaceContainerStub {
 @Component({ selector: 'cas-design', template: '' })
 class DesignStub {
   readonly designId = input<string>(undefined);
+  readonly projectId = input<string>(undefined);
   readonly canEdit = input<boolean>(undefined);
 }
 
@@ -87,9 +90,14 @@ function tabOf(type: ProjectObjectType, id: string, name: string): Tab {
   return { id, name, type, directoryId: 'dir1', breadcrumb: [] };
 }
 
-async function renderProjectTab(grants: PermissionGrants, tab: Tab | Tab[]) {
+async function renderProjectTab(
+  grants: PermissionGrants,
+  tab: Tab | Tab[],
+  listed: Module[] = [],
+  inStore: Module[] = [],
+) {
   const modulesApi = {
-    getAllModules: vi.fn(() => of<Module[]>([])),
+    getAllModules: vi.fn(() => of<Module[]>(structuredClone(listed))),
   } satisfies ApiStub<ModulesService>;
   // iif() takes loadFile() as an argument, so getFile builds its request even
   // for a file whose content is already loaded; it is never subscribed then.
@@ -116,6 +124,7 @@ async function renderProjectTab(grants: PermissionGrants, tab: Tab | Tab[]) {
       // The stores hold the open tabs and their entities before the component is
       // built, as when the project page renders it.
       provideEnvironmentInitializer(() => {
+        inject(ModuleStore).set(structuredClone(inStore));
         inject(FileStore).set([
           {
             id: 'f1',
@@ -143,7 +152,7 @@ async function renderProjectTab(grants: PermissionGrants, tab: Tab | Tab[]) {
   view.fixture.detectChanges();
   const stub = <T>(type: Type<T>): T =>
     view.fixture.debugElement.query(By.directive(type))?.componentInstance;
-  return { ...view, stub, filesApi, projectUI };
+  return { ...view, stub, filesApi, modulesApi, projectUI };
 }
 
 const file = tabOf(ProjectObjectType.FILE, 'f1', 'main.tf');
@@ -420,5 +429,41 @@ describe('ProjectTabComponent', () => {
     expect(
       screen.getByRole('button', { name: 'Close Lan' }),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the editor is offered the Modules the API lists for this project, not the rest of the store, and gets the project for its own lookups.
+   * Interacts with: ModulesService.getAllModules (stub), the real ModuleStore, the editor stub's inputs.
+   * Data: the store holds m1 and m2, as after the Modules admin page; the API lists m1 for p1.
+   */
+  it('offers the editor only the modules listed for the project', async () => {
+    const m1: Module = { id: 'm1', name: 'one', path: 'cmu/one' };
+    const m2: Module = { id: 'm2', name: 'two', path: 'sei/two' };
+    const { stub, modulesApi } = await renderProjectTab(
+      viewer,
+      file,
+      [m1],
+      [m1, m2],
+    );
+
+    expect(modulesApi.getAllModules).toHaveBeenCalledWith(
+      false,
+      false,
+      false,
+      undefined,
+      'p1',
+    );
+    expect(
+      stub(EditorStub)
+        .modules()
+        .map((x) => x.id),
+    ).toEqual(['m1']);
+    expect(stub(EditorStub).projectId()).toBe('p1');
+  });
+
+  it('gives a design tab the project', async () => {
+    const { stub } = await renderProjectTab(viewer, design);
+
+    expect(stub(DesignStub).projectId()).toBe('p1');
   });
 });

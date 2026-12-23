@@ -53,6 +53,24 @@ export class ModuleService {
       );
   }
 
+  /**
+   * Loads the Modules a project may use (see Module Scopes) and returns them. The
+   * store keeps every Module any page has loaded, so the answer, not the store,
+   * says which Modules to offer; see offeredModules.
+   */
+  loadForProject(
+    projectId: string,
+    includeVersionsCount: boolean,
+  ): Observable<Module[]> {
+    this.moduleStore.setLoading(true);
+    return this.modulesService
+      .getAllModules(false, includeVersionsCount, false, undefined, projectId)
+      .pipe(
+        tap((modules: Module[]) => this.upsertMany(modules, false)),
+        finalize(() => this.moduleStore.setLoading(false)),
+      );
+  }
+
   loadByDesignId(
     designId: string,
     includeVersions: boolean,
@@ -91,9 +109,10 @@ export class ModuleService {
     this.moduleStore.upsertMany(objs);
   }
 
-  loadModuleById(id: string): Observable<Module> {
+  /** With a project, the lookup follows what that project may use (see Module Scopes). */
+  loadModuleById(id: string, projectId?: string): Observable<Module> {
     this.moduleStore.setLoading(true);
-    return this.modulesService.getModule(id).pipe(
+    return this.modulesService.getModule(id, projectId).pipe(
       tap((_module: Module) => {
         this.moduleStore.upsert(_module.id, { ..._module });
         this.setSaved(_module.id, true);

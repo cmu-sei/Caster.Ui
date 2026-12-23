@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { FileQuery } from 'src/app/files/state/file.query';
@@ -30,9 +30,11 @@ import { ResizableModule } from 'angular-resizable-element';
 import { FileStore } from 'src/app/files/state/file.store';
 import {
   FilesService,
+  CreateSnippetCommand,
   FileVersion,
   ModelFile,
   Module,
+  ModulesService,
   SystemPermission,
 } from 'src/app/generated/caster-api';
 import { permissionDataProviders } from 'src/app/test-utils/mock-permission-data.service';
@@ -120,6 +122,14 @@ async function renderEditor(
   settings: Record<string, unknown> = {},
   aiFiles: ModelFile[] = undefined,
 ) {
+  const modulesApi = {
+    getModule: vi.fn<(id: string, projectId?: string) => Observable<Module>>(
+      () => of({ id: 'm1', name: 'vm' }),
+    ),
+    createSnippet: vi.fn<
+      (command?: CreateSnippetCommand) => Observable<string>
+    >(() => of('module "web" {}')),
+  } satisfies ApiStub<ModulesService>;
   const filesApi = {
     getFileVersions: vi.fn((_fileId: string) => of<FileVersion[]>([])),
     lockFile: vi.fn((id: string) => of<ModelFile>({ id, lockedById: 'u1' })),
@@ -152,6 +162,7 @@ async function renderEditor(
     ],
     providers: [
       { provide: FilesService, useValue: filesApi },
+      { provide: ModulesService, useValue: modulesApi },
       {
         provide: CrucibleDialogService,
         useValue: { confirm } satisfies Pick<CrucibleDialogService, 'confirm'>,
@@ -167,6 +178,7 @@ async function renderEditor(
     ],
     inputs: {
       fileId: 'f1',
+      projectId: 'p1',
       modules: [],
       sidebarOpen: false,
       sidebarView: '',
@@ -194,7 +206,14 @@ async function renderEditor(
   ]);
   store.ui.update('f1', { isSaved: false });
   view.fixture.detectChanges();
-  return { ...view, filesApi, confirm, openDialog, user: userEvent.setup() };
+  return {
+    ...view,
+    filesApi,
+    modulesApi,
+    confirm,
+    openDialog,
+    user: userEvent.setup(),
+  };
 }
 
 // Minimal Monaco: the EndOfLineSequence enum (with its reverse mapping) and
@@ -691,5 +710,30 @@ describe('EditorComponent', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit this file with AI' }),
     ).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: picking a module in the sidebar and inserting it both name the file's project, so the API applies what that project may use and a project member needs no ViewModules.
+   * Interacts with: the module-list stub's outputs, ModulesService.getModule and createSnippet (stubs), real ModuleService.
+   * Data: main.tf of project p1; module m1, version v1.
+   */
+  it("looks up and inserts a module for the file's project", async () => {
+    const { fixture, modulesApi } = await renderEditor(
+      { canEdit: true },
+      {},
+      { sidebarOpen: true, sidebarView: 'modules' },
+    );
+    const moduleList = fixture.debugElement.query(By.directive(ModuleListStub))
+      .componentInstance as ModuleListStub;
+
+    moduleList.getModule.emit({ id: 'm1', name: 'vm' });
+    moduleList.insertModule.emit({ versionId: 'v1', moduleName: 'web' });
+
+    expect(modulesApi.getModule).toHaveBeenCalledWith('m1', 'p1');
+    expect(modulesApi.createSnippet).toHaveBeenCalledWith({
+      versionId: 'v1',
+      moduleName: 'web',
+      projectId: 'p1',
+    });
   });
 });

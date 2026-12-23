@@ -29,6 +29,7 @@ class VariablesStub {
 @Component({ selector: 'cas-design-modules', template: '' })
 class DesignModulesStub {
   readonly designId = input<string>(undefined);
+  readonly projectId = input<string>(undefined);
   readonly canEdit = input<boolean>(undefined);
 }
 

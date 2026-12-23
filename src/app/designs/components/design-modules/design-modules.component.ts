@@ -10,13 +10,25 @@ import {
   TemplateRef,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { finalize, take } from 'rxjs/operators';
+import { BehaviorSubject, combineLatest, Observable, of } from 'rxjs';
+import { catchError, finalize, map, take } from 'rxjs/operators';
 import { ModuleVariablesResult } from 'src/app/editor/component/module-variables/module-variables.models';
-import { DesignModule, Module, Variable } from 'src/app/generated/caster-api';
+import {
+  DesignModule,
+  Module,
+  ProjectModuleAccess,
+  Variable,
+} from 'src/app/generated/caster-api';
+import {
+  isOutsideAccess,
+  offeredModules,
+} from 'src/app/module-scopes/module-scope-rules';
+import { ModuleScopeService } from 'src/app/module-scopes/module-scope.service';
 import { ModuleQuery, ModuleService } from 'src/app/modules/state';
 import { DesignModuleQuery } from '../../state/design-modules/design-module.query';
 import { DesignModuleService } from '../../state/design-modules/design-module.service';
@@ -43,6 +55,7 @@ import { AsyncPipe } from '@angular/common';
 })
 export class DesignModulesComponent implements OnInit {
   private moduleService = inject(ModuleService);
+  private moduleScopeService = inject(ModuleScopeService);
   moduleQuery = inject(ModuleQuery);
   private designModulesService = inject(DesignModuleService);
   private designModuleQuery = inject(DesignModuleQuery);
@@ -50,6 +63,9 @@ export class DesignModulesComponent implements OnInit {
   private dialog = inject(MatDialog);
 
   readonly designId = input<string>(undefined);
+
+  /** The project of the Design, for the Modules it may use. */
+  readonly projectId = input<string>(undefined);
 
   readonly canEdit = input<boolean>(undefined);
 
@@ -69,7 +85,19 @@ export class DesignModulesComponent implements OnInit {
   private savingSubject = new BehaviorSubject(false);
   public saving$ = this.savingSubject.asObservable();
 
-  public modules$ = this.moduleQuery.selectAll();
+  /** The ids of the Modules the project may use, once the API has listed them. */
+  private readonly offeredIds = signal<ReadonlySet<string> | null>(null);
+
+  /** The Modules Add Module offers. */
+  public modules$ = combineLatest([
+    this.moduleQuery.selectAll(),
+    toObservable(this.offeredIds),
+  ]).pipe(map(([modules, ids]) => offeredModules(modules, ids)));
+
+  /** What the project may use, to mark the Design's Modules outside it. */
+  readonly access = signal<ProjectModuleAccess | null>(null);
+  readonly isOutsideAccess = isOutsideAccess;
+
   public designModules$: Observable<DesignModule[]>;
   public variables$: Observable<Variable[]>;
   public outputs$: Observable<any[]>;
@@ -82,7 +110,16 @@ export class DesignModulesComponent implements OnInit {
   readonly addDialogTemplate = viewChild<TemplateRef<unknown>>('addDialog');
 
   ngOnInit(): void {
-    this.moduleService.load(false, true).subscribe();
+    this.moduleService
+      .loadForProject(this.projectId(), true)
+      .subscribe((modules) =>
+        this.offeredIds.set(new Set(modules.map((x) => x.id))),
+      );
+    // Only the marks depend on this, so without it the Design is shown unmarked.
+    this.moduleScopeService
+      .loadProjectAccess(this.projectId())
+      .pipe(catchError(() => of(null)))
+      .subscribe((access) => this.access.set(access));
     this.moduleService.loadByDesignId(this.designId(), true, true).subscribe();
 
     this.designModules$ = this.designModuleQuery.getByDesignId(this.designId());
@@ -102,7 +139,7 @@ export class DesignModulesComponent implements OnInit {
   // and its required values rather than as an empty module that can't be planned.
   getModuleFn(moduleId: string) {
     this.moduleService
-      .loadModuleById(moduleId)
+      .loadModuleById(moduleId, this.projectId())
       .pipe(take(1))
       .subscribe((module) => {
         if (!module.versions?.length) {

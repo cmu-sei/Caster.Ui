@@ -72,6 +72,12 @@ export class DesignModuleComponent implements OnInit, OnChanges {
 
   public readonly module = input<Module>(undefined);
 
+  /** The project of the Design, which its Module is looked up for. */
+  readonly projectId = input<string>(undefined);
+
+  /** The Module is outside what the project may use: the Design keeps working with it. */
+  readonly outsideAccess = input<boolean>(false);
+
   readonly canEdit = input<boolean>(undefined);
 
   public isEditing = false;
@@ -153,7 +159,7 @@ export class DesignModuleComponent implements OnInit, OnChanges {
 
       forkJoin({
         designModule: this.designModuleService.load(designModule.id),
-        module: this.moduleService.loadModuleById(module.id),
+        module: this.moduleService.loadModuleById(module.id, this.projectId()),
       }).subscribe(() => {
         this.loading = false;
       });
@@ -166,9 +172,11 @@ export class DesignModuleComponent implements OnInit, OnChanges {
 
     if (this.showOutputs) {
       this.loading = true;
-      this.moduleService.loadModuleById(this.module().id).subscribe(() => {
-        this.loading = false;
-      });
+      this.moduleService
+        .loadModuleById(this.module().id, this.projectId())
+        .subscribe(() => {
+          this.loading = false;
+        });
     }
   }
 

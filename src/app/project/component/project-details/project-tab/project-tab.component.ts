@@ -34,7 +34,16 @@ import {
   MatTabLabel,
   MatTabContent,
 } from '@angular/material/tabs';
-import { EMPTY, iif, merge, Observable, Subject, Subscription } from 'rxjs';
+import {
+  BehaviorSubject,
+  combineLatest,
+  EMPTY,
+  iif,
+  merge,
+  Observable,
+  Subject,
+  Subscription,
+} from 'rxjs';
 import {
   catchError,
   filter,
@@ -47,6 +56,7 @@ import {
   tap,
   withLatestFrom,
 } from 'rxjs/operators';
+import { offeredModules } from 'src/app/module-scopes/module-scope-rules';
 import { ModuleQuery, ModuleService } from 'src/app/modules/state';
 import { CrucibleDialogService } from '@cmusei/crucible-common';
 import { CanComponentDeactivate } from 'src/app/sei-cwd-common/cwd-route-guards/can-deactivate.guard';
@@ -113,6 +123,9 @@ export class ProjectTabComponent
   public tabType = ProjectObjectType;
   // public selectedTab: Tab;
   public selectedTab$: Subscription;
+  /** The ids of the Modules the project may use, once the API has listed them. */
+  private offeredIds$ = new BehaviorSubject<ReadonlySet<string> | null>(null);
+  /** The Modules the file editor offers. */
   public modules$: Observable<Module[]>;
   public showTabs: boolean;
   public projectObjectNames = new Map<string, string>();
@@ -138,8 +151,16 @@ export class ProjectTabComponent
     this.canManage$ = this.permissionService.canManageProject(
       this.project().id,
     );
-    this.moduleService.load(false, false).pipe(take(1)).subscribe();
-    this.modules$ = this.moduleQuery.selectAll();
+    this.moduleService
+      .loadForProject(this.project().id, false)
+      .pipe(take(1))
+      .subscribe((modules) =>
+        this.offeredIds$.next(new Set(modules.map((x) => x.id))),
+      );
+    this.modules$ = combineLatest([
+      this.moduleQuery.selectAll(),
+      this.offeredIds$,
+    ]).pipe(map(([modules, ids]) => offeredModules(modules, ids)));
     this.sidebarOpen$ = this.projectQuery.getRightSidebarOpen$(
       this.project().id,
     );

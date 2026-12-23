@@ -47,10 +47,13 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
       designModule of designModules$ | async;
       track trackByFn($index, designModule)
     ) {
+      @let module = moduleQuery.selectByModuleId(designModule.moduleId) | async;
       <div class="module">
         <cas-design-module
           [designModule]="designModule"
-          [module]="moduleQuery.selectByModuleId(designModule.moduleId) | async"
+          [module]="module"
+          [projectId]="projectId()"
+          [outsideAccess]="isOutsideAccess(module?.path, access())"
           [canEdit]="canEdit()"
         />
       </div>

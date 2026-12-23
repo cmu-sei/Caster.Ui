@@ -10,8 +10,10 @@ import {
   allowsSource,
   coversOtherPaths,
   folderScopesNote,
+  isOutsideAccess,
   managedScopeOf,
   normalizeScopePath,
+  offeredModules,
   owningSource,
   sourceAccess,
 } from './module-scope-rules';
@@ -327,5 +329,57 @@ describe('scopes that allow a source through a parent path', () => {
     expect(UNASSIGNED_ACCESS).toMatch(
       /only shared sources if the deployment restricts/,
     );
+  });
+});
+
+describe('what a project may use', () => {
+  /**
+   * Verifies: only the stored Modules the API listed are offered, and none before it answered.
+   * Interacts with: offeredModules (pure).
+   * Data: stored a and b; b listed.
+   */
+  it('offers the stored modules the API listed', () => {
+    const stored = [{ id: 'a' }, { id: 'b' }];
+
+    expect(offeredModules(stored, new Set(['b', 'c']))).toEqual([{ id: 'b' }]);
+    expect(offeredModules(stored, null)).toEqual([]);
+  });
+
+  /**
+   * Verifies: a Module is outside unless its Path is, or is below, a path or shared source, by whole segments and exact case, as the API matches.
+   * Interacts with: isOutsideAccess (pure).
+   * Data: a project limited to cmu/lab with stock shared.
+   */
+  it.each([
+    ['cmu/lab', false],
+    ['cmu/lab/web', false],
+    ['stock/vm', false],
+    ['cmu/lab2', true],
+    ['cmu', true],
+    ['CMU/lab', true],
+    ['sei/old', true],
+    [undefined, false],
+  ])('%j outside: %j', (path, expected) => {
+    expect(
+      isOutsideAccess(path, {
+        restricted: true,
+        paths: ['cmu/lab'],
+        sharedSources: ['stock'],
+      }),
+    ).toBe(expected);
+  });
+
+  it('puts nothing outside for an unrestricted or unknown access', () => {
+    expect(isOutsideAccess('sei/old', { restricted: false, paths: [] })).toBe(
+      false,
+    );
+    expect(isOutsideAccess('sei/old', null)).toBe(false);
+  });
+
+  it('limits a restricted project with no paths to the shared sources', () => {
+    const access = { restricted: true, paths: null, sharedSources: ['stock'] };
+
+    expect(isOutsideAccess('stock/vm', access)).toBe(false);
+    expect(isOutsideAccess('sei/old', access)).toBe(true);
   });
 });

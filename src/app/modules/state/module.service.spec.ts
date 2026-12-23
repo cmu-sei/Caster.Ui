@@ -280,7 +280,7 @@ describe('ModuleService', () => {
 
       expect(await firstValueFrom(service.loadModuleById('m1'))).toEqual(mod());
 
-      expect(api.getModule).toHaveBeenCalledWith('m1');
+      expect(api.getModule).toHaveBeenCalledWith('m1', undefined);
       expect(query.getEntity('m1')).toEqual(mod());
       expect(query.ui.getEntity('m1').isSaved).toBe(true);
       expect(query.getValue().loading).toBe(false);
@@ -407,6 +407,52 @@ describe('ModuleService', () => {
       expect(query.ui.getEntity('m1').isSaved).toBe(true);
       expect(query.getValue().active).toBe('m1');
       expect(query.ui.getValue().active).toBe('m1');
+    });
+  });
+
+  describe('for a project', () => {
+    /**
+     * Verifies: loadForProject lists that project's Modules and returns only them, keeping what the store already had, and clears loading, also on an error.
+     * Interacts with: ModulesService.getAllModules (stub), the store.
+     * Data: stored m9; the API lists m1 for p1, then fails.
+     */
+    it('loadForProject() returns the modules listed for the project', async () => {
+      const api = {
+        getAllModules: vi
+          .fn()
+          .mockReturnValueOnce(of([mod()]))
+          .mockReturnValueOnce(boom()),
+      } satisfies ApiStub<ModulesService>;
+      const { service, query } = setup(api, [mod({ id: 'm9' })]);
+
+      const listed = await firstValueFrom(service.loadForProject('p1', true));
+
+      expect(api.getAllModules).toHaveBeenCalledWith(
+        false,
+        true,
+        false,
+        undefined,
+        'p1',
+      );
+      expect(listed.map((x) => x.id)).toEqual(['m1']);
+      expect(query.getAll().map((x) => x.id)).toEqual(['m9', 'm1']);
+      expect(query.getValue().loading).toBe(false);
+
+      await expect(
+        firstValueFrom(service.loadForProject('p1', true)),
+      ).rejects.toThrow('boom');
+      expect(query.getValue().loading).toBe(false);
+    });
+
+    it('loadModuleById() looks the module up for the project', async () => {
+      const api = {
+        getModule: vi.fn(() => of(mod())),
+      } satisfies ApiStub<ModulesService>;
+      const { service } = setup(api);
+
+      await firstValueFrom(service.loadModuleById('m1', 'p1'));
+
+      expect(api.getModule).toHaveBeenCalledWith('m1', 'p1');
     });
   });
 });

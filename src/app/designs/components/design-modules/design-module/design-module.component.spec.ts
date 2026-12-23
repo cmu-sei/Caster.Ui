@@ -77,6 +77,7 @@ async function renderDesignModule(
   saveValues: () => Subject<DesignModule> = () => new Subject<DesignModule>(),
   saveEdit: () => Subject<DesignModule> = () => new Subject<DesignModule>(),
   shown: DesignModule = designModule,
+  outsideAccess = false,
 ) {
   const designModulesApi = {
     getDesignModule: vi.fn((_id: string) =>
@@ -109,7 +110,13 @@ async function renderDesignModule(
         useValue: { confirm } satisfies Pick<CrucibleDialogService, 'confirm'>,
       },
     ],
-    inputs: { designModule: shown, module, canEdit },
+    inputs: {
+      designModule: shown,
+      module,
+      projectId: 'p1',
+      outsideAccess,
+      canEdit,
+    },
   });
   const variablesEditor = (): ModuleVariablesStub | undefined =>
     view.fixture.debugElement.query(By.directive(ModuleVariablesStub))
@@ -117,6 +124,7 @@ async function renderDesignModule(
   return {
     ...view,
     designModulesApi,
+    modulesApi,
     variablesEditor,
     confirm,
     user: userEvent.setup(),
@@ -302,5 +310,46 @@ describe('DesignModuleComponent', () => {
       message: 'Are you sure that you want to delete web?',
       confirmText: 'Delete',
     });
+  });
+
+  /**
+   * Verifies: Edit and View Module Outputs look the Module up for the Design's project.
+   * Interacts with: ModulesService.getModule (stub), real ModuleService.
+   * Data: design module web on mod1 in project p1.
+   */
+  it.each(['Edit', 'View Module Outputs'])(
+    '%s looks the module up for the project',
+    async (name) => {
+      const { modulesApi, user } = await renderDesignModule(true);
+
+      await user.click(screen.getByRole('button', { name }));
+
+      expect(modulesApi.getModule).toHaveBeenCalledExactlyOnceWith(
+        'mod1',
+        'p1',
+      );
+    },
+  );
+
+  /**
+   * Verifies: a Module outside the project's Module Scopes says so and can still be edited; one inside says nothing.
+   * Interacts with: the outsideAccess input.
+   * Data: design module web, outside then inside.
+   */
+  it('marks a module outside the project scopes', async () => {
+    await renderDesignModule(true, undefined, undefined, undefined, true);
+
+    expect(
+      screen.getByText("Outside the project's Module Scopes"),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  });
+
+  it('does not mark a module inside the project scopes', async () => {
+    await renderDesignModule(true);
+
+    expect(
+      screen.queryByText("Outside the project's Module Scopes"),
+    ).not.toBeInTheDocument();
   });
 });

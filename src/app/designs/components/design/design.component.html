@@ -50,6 +50,10 @@ Released under a MIT (SEI)-style license. See LICENSE.md in the project root for
       </mat-panel-description>
     </mat-expansion-panel-header>
 
-    <cas-design-modules [designId]="designId()" [canEdit]="canEdit()" />
+    <cas-design-modules
+      [designId]="designId()"
+      [projectId]="projectId()"
+      [canEdit]="canEdit()"
+    />
   </mat-expansion-panel>
 </div>
